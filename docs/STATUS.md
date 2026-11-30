@@ -73,16 +73,25 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
 - Lokale Spieldaten in `/mnt/user-data/uploads/Portal`: alle VPKs außer Sound, `hl2/scripts`,
   wichtige `hl2/resource`, `portal/maps/background1|2`, `testchmb_a_00` (ca. 2,6 GB).
 
+- 30.11.2026 abends: Headless-Lauf erreicht die Engine-Hauptschleife (Hauptmenü ohne
+  Grafik); `+map testchmb_a_00` lädt bis in client.dll, stürzt dann nur wegen
+  `-noshaderapi` ab (NULL-Rendertarget, Testartefakt). Ton: `runtime/win_audio.c`
+  (waveOut → SDL-Audio, 44,1 kHz Stereo, vom Engine-`CAudioWave` geöffnet).
+- A13 ohne BC-Texturen: `patches/mtld3d-0001-bc-textures-gate.patch` (DXT/ATI1/ATI2
+  nur mit `supportsBCTextureCompression`), Source entpackt dann selbst; die App bleibt
+  bei Metal (`rt_ios_game.windows`) und setzt `+mat_picmip 1` (`P2_IOS_NO_BC`).
+- Eingaben für CI: verschlüsseltes `inputs.7z` im verwaisten Zweig **`inputs`** (diese
+  Sitzung darf keine Releases anlegen); `fetch_inputs.sh` nimmt Release oder Zweig.
+
 ## Offen / nächste Schritte (Windows-Weg)
 
 1. Lokale Läufe weiter bis Hauptmenü (headless), dann Map `testchmb_a_00`.
 2. Fehlende Windows-Funktionen nach Bedarf ergänzen (Abbruch nennt den Namen).
    SEH (`RaiseException`, `RtlUnwind`) fehlt noch: nur nach `Sys_Error` gesehen.
-3. Ton: winmm waveOut auf SDL-Audio (jetzt: „no device", Spiel ohne Ton).
-4. Grafik: shaderapivk.dll → D3D9-Brücke (mtld3d) statt `-noshaderapi`;
-   mtld3d: CPU-Entpackung DXT1/3/5 für A13.
-5. CI auf `portal1win` umstellen: `PORTAL_KEY=… python3 scripts/pack_inputs_windows.py
-   <Portal-Ordner>` → `inputs.7z` in Release `inputs`.
+3. Erster voller CI-Build portal1win (Laufzeit, Fehler) → IPA `ipa-latest` → Besitzer testet
+   auf dem iPhone (Grafik über shaderapivk → mtld3d, Log `Documents/game.log`).
+4. Neue DLL-Version von Valve: `PORTAL_KEY=… python3 scripts/pack_inputs_windows.py
+   <Portal-Ordner>` und `inputs.7z` im Zweig `inputs` ersetzen.
 
 ## Offen (Linux-Weg, falls Besitzer doch `download_depot 400 404` macht)
 
