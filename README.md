@@ -98,7 +98,7 @@ Fehlen die Daten, zeigt die App beim Start einen Hinweis.
 
 | Pfad | Inhalt |
 |---|---|
-| `.github/workflows/build-ios.yml` | Build auf `macos-26`: Abhängigkeiten, Rekompilierung, IPA |
+| `.github/workflows/build-ios.yml` | Build auf `macos-15-intel`: Abhängigkeiten, Rekompilierung, IPA |
 | `patches/` | Anpassungen an source-recomp (prep/linux im App-Paket, Ad-hoc-Signatur für Sideloadly, Portal-Sprache, Hinweis bei fehlenden Daten) |
 | `scripts/` | Build-Schritte, `pack_inputs.py` |
 | `docs/STATUS.md` | aktueller Stand und nächste Schritte |

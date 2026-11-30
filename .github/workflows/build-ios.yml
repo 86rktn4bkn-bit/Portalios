@@ -32,7 +32,9 @@ env:
 
 jobs:
   ipa:
-    runs-on: macos-26
+    # macOS-arm64-Runner sind oft ausgelastet (Job wurde nie zugeteilt); Intel hat 14 GB RAM
+    # und kompiliert genauso für arm64-iOS.
+    runs-on: macos-15-intel
     timeout-minutes: 330
     steps:
       - uses: actions/checkout@v4
