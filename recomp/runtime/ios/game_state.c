@@ -63,11 +63,22 @@ static uint32_t guest_text(const char *text) {
     if (address) memcpy(GPTR(address), text, strlen(text) + 1);
     return address;
 }
+// Build Windows (portal1win) : DLL MSVC, méthodes en __thiscall (this dans ECX)
+// et surcharges virtuelles rangées à l'envers dans la vtable.
+extern int rt_win_mode;
+uint32_t rt_invoke_thiscall(CPU *c, uint32_t address, uint32_t self, const uint32_t *args, size_t count);
+static uint32_t call_method(CPU *c, uint32_t function, uint32_t self, const uint32_t *args, size_t count) {
+    if (rt_win_mode) return rt_invoke_thiscall(c, function, self, args, count);
+    uint32_t all[8] = {self};
+    for (size_t i = 0; i < count && i < 7; ++i) all[i + 1] = args[i];
+    return rt_invoke(c, function, all, count + 1);
+}
+static const char *module_name(const char *linux_name, const char *windows_name) { return rt_win_mode ? windows_name : linux_name; }
 static int plausible(uint32_t address) { return address >= 0x10000 && address < RT_IMPORT_BASE - 64; }
 // ConVar invitée de ce nom, ou 0.
 static uint32_t find_convar(CPU *c, const char *name) {
     if (!icvar) {
-        const GuestModule *vstdlib = rt_find_module("libvstdlib.so");
+        const GuestModule *vstdlib = rt_find_module(module_name("libvstdlib.so", "vstdlib.dll"));
         uint32_t create = vstdlib ? rt_module_symbol(vstdlib, "CreateInterface") : 0;
         uint32_t text = create ? guest_text(rt_ios_current_game()->cvar_interface) : 0;
         uint32_t args[2] = {text, 0};
@@ -78,8 +89,7 @@ static uint32_t find_convar(CPU *c, const char *name) {
     if (icvar == 1) return 0;
     uint32_t text = guest_text(name);
     if (!text) return 0;
-    uint32_t args[2] = {icvar, text};
-    uint32_t base = rt_invoke(c, R32(R32(icvar) + rt_ios_current_game()->find_command_base * 4), args, 2);
+    uint32_t base = call_method(c, R32(R32(icvar) + rt_ios_current_game()->find_command_base * 4), icvar, &text, 1);
     rt_free(text);
     if (!plausible(base) || !plausible(R32(base + 12)) || strcmp(GPTR(R32(base + 12)), name) ||
         !plausible(R32(base + 28))) return 0;
@@ -92,8 +102,9 @@ static const char *convar_string(uint32_t convar) {
 static int set_convar(CPU *c, uint32_t convar, const char *value) {
     uint32_t text = guest_text(value);
     if (!text) return 0;
-    uint32_t args[2] = {convar + 24, text};
-    rt_invoke(c, R32(R32(convar + 24)), args, 2);
+    // IConVar::SetValue(const char *) : entrée 0, ou 2 chez MSVC (SetValue(int),
+    // SetValue(float), SetValue(const char *) : surcharges inversées).
+    call_method(c, R32(R32(convar + 24) + (rt_win_mode ? 8 : 0)), convar + 24, &text, 1);
     rt_free(text);
     return !strcmp(convar_string(convar), value);
 }
@@ -139,8 +150,7 @@ static void run_console_command(CPU *c, const char *line) {
     if (icvar <= 1) return;
     uint32_t text = guest_text(name);
     if (!text) return;
-    uint32_t args[2] = {icvar, text};
-    uint32_t base = rt_invoke(c, R32(R32(icvar) + rt_ios_current_game()->find_command_base * 4), args, 2);
+    uint32_t base = call_method(c, R32(R32(icvar) + rt_ios_current_game()->find_command_base * 4), icvar, &text, 1);
     rt_free(text);
     if (!plausible(base) || !plausible(R32(base + 12)) || strcmp(GPTR(R32(base + 12)), name)) {
         fprintf(stderr, "[ios] commande %s introuvable\n", name); return;
@@ -205,7 +215,7 @@ void rt_ios_game_state_poll(void) {
     if (!engine_vgui) {
         if (now < next_lookup) return;
         next_lookup = now + 1000;   // engine.so pas encore initialisé : réessayer
-        const GuestModule *engine = rt_find_module("engine.so");
+        const GuestModule *engine = rt_find_module(module_name("engine.so", "engine.dll"));
         uint32_t create = engine ? rt_module_symbol(engine, "CreateInterface") : 0;
         static uint32_t name;
         if (!name && (name = rt_alloc(sizeof("VEngineVGui001")))) memcpy(GPTR(name), "VEngineVGui001", sizeof("VEngineVGui001"));
@@ -216,7 +226,7 @@ void rt_ios_game_state_poll(void) {
         if (!engine_vgui) return;
     }
     uint32_t method = R32(R32(engine_vgui) + 3 * 4);
-    int visible = (rt_invoke(c, method, &engine_vgui, 1) & 0xff) != 0;
+    int visible = (call_method(c, method, engine_vgui, NULL, 0) & 0xff) != 0;
     if (visible != ui_visible) fprintf(stderr, "[ios] interface du jeu %s\n", visible ? "affichée" : "masquée");
     // En jeu, les commandes tactiles sont une manette : Source ouvre alors ses
     // menus en mode manette, curseur caché et souris ignorée. Un vrai

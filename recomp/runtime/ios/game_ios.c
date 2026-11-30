@@ -29,8 +29,8 @@ static const rt_ios_game games[] = {
     // portail, que le pistolet double de Portal 1 utilise aussi. Tapes au dos :
     // le tir du portail, comme Portal 2.
     {"portal1", "portal", "portal-userdata", "400", 1, RT_IOS_LAYOUT_PORTAL2, "VEngineCvar004", 10},
-    // Portal depuis les DLL Windows (Portalios, tools/winprep.py) : même jeu ; le
-    // réglage des ConVar par ICvar (game_state.c) cherche libvstdlib.so et reste inactif.
+    // Portal depuis les DLL Windows (Portalios, tools/winprep.py) : même jeu ;
+    // game_state.c passe alors par vstdlib.dll/engine.dll en __thiscall.
     {"portal1win", "portal", "portal-userdata", "400", 1, RT_IOS_LAYOUT_PORTAL2, "VEngineCvar004", 10, 1},
 };
 

@@ -153,6 +153,10 @@ static void mouse_scale(float *sx, float *sy) {
     if (sdl) SDL_GetWindowSize(sdl, &pw, &ph);
     if (pw > 0 && ph > 0 && w->w > 0 && w->h > 0) { *sx = (float)w->w / pw; *sy = (float)w->h / ph; }
 }
+static void set_cursor(int x, int y, float sx, float sy) {   // lock tenu ; points SDL -> écran logique
+    Window *w = game_locked();
+    cursor_x = (int32_t)(x * sx) + (w ? w->x : 0); cursor_y = (int32_t)(y * sy) + (w ? w->y : 0);
+}
 static void key_message(uint32_t vk, SDL_Scancode s, int down, int repeat) {
     uint32_t message = (keys[0x12] & 0x80) && vk != 0x12 ? (down ? WM_SYSKEYDOWN : WM_SYSKEYUP) : (down ? WM_KEYDOWN : WM_KEYUP);
     uint32_t lparam = 1u | (pc_scancode(vk) << 16) | ((uint32_t)extended(s) << 24) | ((uint32_t)(repeat || !down) << 30)
@@ -189,8 +193,12 @@ static int watch(void *user, SDL_Event *e) {
     }
     case SDL_TEXTINPUT: post_char_utf8(e->text.text); break;
     case SDL_MOUSEMOTION: {
+        // Visée (souris réelle, visée tactile de touch_controls.m : xrel/yrel seuls) :
+        // le curseur avance ; toucher de menu (souris de SDL_TOUCH_MOUSEID, ou
+        // position sans déplacement) : position absolue.
         float sx, sy; mouse_scale(&sx, &sy);
-        cursor_x += (int32_t)(e->motion.xrel * sx); cursor_y += (int32_t)(e->motion.yrel * sy);
+        if (e->motion.which == SDL_TOUCH_MOUSEID || (!e->motion.xrel && !e->motion.yrel)) set_cursor(e->motion.x, e->motion.y, sx, sy);
+        else { cursor_x += (int32_t)(e->motion.xrel * sx); cursor_y += (int32_t)(e->motion.yrel * sy); }
         post_locked(capture_hwnd ? capture_hwnd : hwnd, WM_MOUSEMOVE, mouse_keys(), client_point());
         break;
     }
@@ -205,6 +213,10 @@ static int watch(void *user, SDL_Event *e) {
         case SDL_BUTTON_X2: vk = 0x06; xbutton = 2; message = down ? WM_XBUTTONDOWN : WM_XBUTTONUP; break;
         }
         if (!message) break;
+        if (e->button.which == SDL_TOUCH_MOUSEID || e->button.x || e->button.y) {
+            float sx, sy; mouse_scale(&sx, &sy);
+            set_cursor(e->button.x, e->button.y, sx, sy);
+        }
         keys[vk] = down ? 0x80 : 0;
         post_locked(capture_hwnd ? capture_hwnd : hwnd, message, mouse_keys() | (xbutton << 16), client_point());
         break;

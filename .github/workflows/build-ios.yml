@@ -68,7 +68,7 @@ jobs:
         run: |
           python3 -m py_compile recomp/tools/*.py
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
-          for f in recomp/ios/main_ios.c recomp/runtime/win_*.c recomp/runtime/steam.c recomp/runtime/d3d9.c recomp/runtime/sdl_video.c; do
+          for f in recomp/ios/main_ios.c recomp/runtime/ios/game_state.c recomp/runtime/ios/game_ios.c recomp/runtime/win_*.c recomp/runtime/steam.c recomp/runtime/d3d9.c recomp/runtime/sdl_video.c; do
             xcrun --sdk iphoneos clang -target arm64-apple-ios17.0 -fsyntax-only -Wall -Wextra -Werror \
               -isysroot "$SDK" -Irecomp/runtime -Irecomp/runtime/ios \
               -Iios-deps/device/include -Iios-deps/device/include/SDL2 -Iios-deps/device/include/gl4es \
