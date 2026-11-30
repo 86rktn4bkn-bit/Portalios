@@ -135,6 +135,7 @@ int win_set_current_directory(const char *windows_path) {
     size_t n = strlen(current_dir);
     if (n > 3 && current_dir[n - 1] == '\\') current_dir[n - 1] = 0;
     pthread_mutex_unlock(&path_lock);
+    fprintf(stderr, "[win] current directory: %s\n", current_dir);
     return 0;
 }
 

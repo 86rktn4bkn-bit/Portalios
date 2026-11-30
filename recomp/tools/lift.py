@@ -396,6 +396,9 @@ def translate(pc, insn, entries=frozenset(), callees=None, cases=None, rebase=Fa
         code = f'rt_div_narrow(c, {operands[0].read()}, {operands[0].width}, {int(op == "idiv")}, {here});'
     elif op == 'cwde' and not operands:
         code = 'c->eax = sx(c->eax & 0xffffu, 16);'
+    elif op == 'xlatb' and not operands:
+        # al = [ebx + al] (CRT MSVC : classement des exceptions x87).
+        code = 'c->eax = (c->eax & 0xffffff00u) | R8((uint32_t)(c->ebx + (c->eax & 0xffu)));'
     elif op == 'fxsave' and len(operands) == 1 and operands[0].addr:
         code = f'rt_fxsave(c, {operands[0].addr});'
     elif op == 'ldmxcsr' and len(operands) == 1:
@@ -1680,6 +1683,8 @@ def native_override(layout, entry, body, log=print):
     """Body of fn_<entry> replaced by a switch to the runtime, or None."""
     module = owner(layout, entry)
     spec = module and NATIVE_OVERRIDES.get((module['name'], entry - module['base']))
+    # Modules PE : fonctions du CRT reconnues par tools/winprep.py (CRT_NATIVES).
+    spec = spec or (module and ((module.get('pe') or {}).get('natives') or {}).get(hex(entry)))
     if not spec:
         return None
     function, name, prefix = spec

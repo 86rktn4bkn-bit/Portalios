@@ -620,6 +620,13 @@ def _lower_extended(op, args, Operand, Unsupported, here='c->eip'):
         return f'rt_store_extended({mem.addr}, ST(0)); fpop(c);'
     if op in ('fninit', 'finit') and not parts:
         return 'c->fcw = 0x037f; c->fsw = 0; c->ftags = 0; c->ftop = 0;'
+    if op in ('fnstenv', 'fstenv', 'fldenv', 'fnsave', 'fsave', 'frstor') and len(parts) == 1:
+        mem = Operand(parts[0])
+        if mem.addr is None:
+            raise Unsupported(f'{op} without memory operand')
+        helper = {'fnstenv': 'fnstenv', 'fstenv': 'fnstenv', 'fldenv': 'fldenv', 'fnsave': 'fnsave',
+                  'fsave': 'fnsave', 'frstor': 'frstor'}[op]
+        return f'rt_{helper}(c, {mem.addr});'
     if op in ('fnclex', 'fclex') and not parts:
         return 'c->fsw &= 0x7f00u;'
     if op in ('fwait', 'wait') and not parts:

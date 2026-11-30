@@ -3,7 +3,7 @@
 // (sdl2-compat). SDL_Event fait 56 octets des deux côtés et la plupart des
 // événements ont la même disposition ; seuls ceux qui contiennent un pointeur
 // ou un Uint64 diffèrent et sont traduits champ par champ (voir translate_*).
-// SHIMS: SDL_PollEvent SDL_WaitEventTimeout SDL_PushEvent SDL_AddEventWatch SDL_DelEventWatch
+// SHIMS: SDL_PollEvent SDL_PumpEvents SDL_WaitEventTimeout SDL_PushEvent SDL_AddEventWatch SDL_DelEventWatch
 // SHIMS: SDL_GetMouseState SDL_SetRelativeMouseMode SDL_SetModState
 // SHIMS: SDL_NumJoysticks SDL_IsGameController SDL_GameControllerOpen SDL_GameControllerClose
 // SHIMS: SDL_GameControllerGetJoystick SDL_JoystickOpen SDL_JoystickClose SDL_JoystickInstanceID
@@ -562,6 +562,8 @@ static int sdl_input_shim(CPU *c, const char *name) {
         c->eax = (uint32_t)SDL_HapticRumbleInit(ref_host(c, rt_arg32(c, 0), KIND_HAPTIC));
     } else if (!strcmp(n, "HapticRumbleStop")) {
         c->eax = (uint32_t)SDL_HapticRumbleStop(ref_host(c, rt_arg32(c, 0), KIND_HAPTIC));
+    } else if (!strcmp(n, "PumpEvents")) {
+        SDL_PumpEvents();   // inputsystem.dll de Windows (le build Linux ne l'importe pas)
     } else if (!strcmp(n, "HapticRumblePlay")) {
         float strength = rt_arg_f32(c, 4);
         c->eax = (uint32_t)SDL_HapticRumblePlay(ref_host(c, rt_arg32(c, 0), KIND_HAPTIC), strength, rt_arg32(c, 2));

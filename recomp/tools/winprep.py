@@ -25,6 +25,7 @@ Direct3DCreate9Ex).
 import argparse
 import json
 import os
+import re
 import struct
 import sys
 from pathlib import Path
@@ -56,6 +57,30 @@ OLEAUT32_ORDINALS = {2: 'SysAllocString', 4: 'SysAllocStringLen', 6: 'SysFreeStr
 ORDINALS = {'wsock32.dll': WSOCK32_ORDINALS, 'ws2_32.dll': WS2_32_ORDINALS, 'oleaut32.dll': OLEAUT32_ORDINALS}
 
 IMAGE_SCN_MEM_WRITE = 0x80000000
+
+# Fonctions du CRT MSVC statique écrites en assembleur que le relèvement statique
+# ne peut pas suivre (tables de sauts à indices négatifs ou masqués, chemins
+# SSE/ERMS) : remplacées par la runtime (runtime/native.c), repérées ici par
+# leurs premiers octets. memcpy et memmove partagent le même code (recouvrement
+# géré) : memcpy.asm des CRT VS2010-VS2015, variantes cadre ebp ou esp.
+CRT_NATIVES = [
+    ('rt_native_win_memmove', 'WIN_MEMMOVE', re.compile(
+        rb'(?:\x55\x8b\xec)?\x57\x56\x8b(?:\x75\x0c|\x74\x24\x10)\x8b(?:\x4d\x10|\x4c\x24\x14)'
+        rb'\x8b(?:\x7d\x08|\x7c\x24\x0c)\x8b\xc1\x8b\xd1\x03\xc6\x3b\xfe\x76.\x3b\xf8(?:\x72|\x0f\x82)', re.S)),
+]
+
+
+def crt_natives(m):
+    """{adresse: (fonction runtime, nom, octets attendus en hexadécimal)}."""
+    found = {}
+    for s in m.image.sections:
+        if not (s['executable'] and s['size']):
+            continue
+        text = bytes(m.mapped[s['rva']:s['rva'] + s['size']])
+        for function, name, pattern in CRT_NATIVES:
+            for hit in pattern.finditer(text):
+                found[m.base + s['rva'] + hit.start()] = (function, name, hit.group(0).hex())
+    return found
 
 
 def align(value, to=PAGE):
@@ -246,15 +271,35 @@ def main():
                 at += 4
             tls['callback_list'] = callbacks
             entries.update(callbacks)
-        # Pointeurs de code hors des sections de code (vtables, tables SEH,
-        # pointeurs de fonctions) : racines, comme data_ptrs des modules ELF.
+        natives = crt_natives(m)
+        entries.update(natives)
+        # Pointeurs de code relogés (vtables, tables SEH, pointeurs de fonctions
+        # en données ; dans le code : immédiats `push offset f` / `mov r, offset f`
+        # et entrées de tables de switch) : racines, comme data_ptrs des modules
+        # ELF. Le balayage linéaire du désassembleur se désynchronise souvent
+        # derrière les tables de switch placées dans .text, si bien qu'une
+        # fonction dont l'adresse n'est prise que par un immédiat ne serait pas
+        # trouvée sinon. Exclues : les bases de tables (`[4*eax + T]`, T lui-même
+        # relogé), qui sont des données.
+        relocated = set(m.image.relocs)
         data_ptrs = set()
         for r in m.image.relocs:
-            if m.executable(m.base + r):
-                continue
             value = m.u32(r)
-            if m.executable(value):
-                data_ptrs.add(value)
+            if not m.executable(value):
+                continue
+            if m.executable(m.base + r):
+                if (value - m.base) in relocated:
+                    continue
+                # Déplacement mémoire [disp32] ou [échelle*index + disp32] (ModRM
+                # mod=00 r/m=101, ou SIB sans base) : une table, pas une fonction.
+                modrm, sib = m.mapped[r - 2], m.mapped[r - 1]
+                if (sib & 0xc7) == 0x05 or ((modrm & 0xc7) == 0x04 and (sib & 7) == 5):
+                    continue
+                # Entrée d'une table de switch dans .text (voisine relogée vers du
+                # code) : cible interne que le relèvement résout avec la table.
+                if any(n in relocated and m.executable(m.u32(n)) for n in (r - 4, r + 4)):
+                    continue
+            data_ptrs.add(value)
         names = {hex(address): name for name, address in exports.items() if not name.startswith('#')}
         if entry:
             names.setdefault(hex(entry), f'{m.name}!DllEntryPoint')
@@ -264,9 +309,11 @@ def main():
             entries=sorted(entries), data_ptrs=sorted(data_ptrs), names=names, exports=exports,
             needed=[by_key[d].name for d in needed], rel_counts={'pe_highlow': len(m.image.relocs)},
             pe=dict(image_base=m.image.image_base, image_size=m.image.image_size, entry=entry, tls=tls,
-                    headers_size=m.image.headers_size)))
+                    headers_size=m.image.headers_size,
+                    natives={hex(a): list(v) for a, v in sorted(natives.items())})))
         print(f'{m.name}: base {m.base:#x}, {len(entries)} entries, {len(data_ptrs)} code pointers in data, '
-              f'{len(m.image.relocs)} relocations, imports {len(m.image.imports)}')
+              f'{len(m.image.relocs)} relocations, imports {len(m.image.imports)}'
+              + (f', {len(natives)} CRT natives' if natives else ''))
     layout['imports'] = [dict(name=n, addr=imports[n]) for n in order]
     if unresolved:
         print('unresolved imports between prepared modules (routed to shims):', *unresolved, sep='\n  ')

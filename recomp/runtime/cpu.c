@@ -92,6 +92,40 @@ void rt_fxsave(CPU *c, uint32_t address) {
     }
 }
 
+// Mot d'étiquettes complet : 00 valide, 11 vide (l'état abrégé ne garde que
+// « occupé » ; zéro et spécial ne sont pas distingués, le CRT ne les lit pas).
+static uint16_t full_tags(CPU *c) {
+    uint16_t tags = 0;
+    for (unsigned i = 0; i < 8; ++i) if (!(c->ftags & (1u << i))) tags |= (uint16_t)(3u << (2 * i));
+    return tags;
+}
+void rt_fnstenv(CPU *c, uint32_t address) {
+    memset(rt_write_span(c, address, 28), 0, 28);
+    W16(address, c->fcw);
+    W16(address + 4, (c->fsw & ~(7u << 11)) | (c->ftop << 11));
+    W16(address + 8, full_tags(c));
+    c->fcw |= 0x3fu;   // FNSTENV masque ensuite toutes les exceptions
+}
+void rt_fldenv(CPU *c, uint32_t address) {
+    c->fcw = R16(address);
+    uint16_t status = R16(address + 4), tags = R16(address + 8);
+    c->ftop = (status >> 11) & 7u;
+    c->fsw = status & ~(7u << 11);
+    c->ftags = 0;
+    for (unsigned i = 0; i < 8; ++i) if (((tags >> (2 * i)) & 3u) != 3u) c->ftags |= (uint8_t)(1u << i);
+}
+void rt_fnsave(CPU *c, uint32_t address) {
+    uint16_t control = c->fcw;
+    rt_fnstenv(c, address);
+    W16(address, control);
+    for (unsigned i = 0; i < 8; ++i) rt_store_extended(address + 28 + 10 * i, c->st[(c->ftop + i) & 7]);
+    c->fcw = 0x037f; c->fsw = 0; c->ftags = 0; c->ftop = 0;   // puis FNINIT
+}
+void rt_frstor(CPU *c, uint32_t address) {
+    rt_fldenv(c, address);
+    for (unsigned i = 0; i < 8; ++i) c->st[(c->ftop + i) & 7] = rt_load_extended(address + 28 + 10 * i);
+}
+
 void rt_ldmxcsr(CPU *c, uint32_t value) {
     if (value & 0xffff0000u) rt_trap(c, c->eip, "reserved MXCSR bits");
     c->mxcsr = value;

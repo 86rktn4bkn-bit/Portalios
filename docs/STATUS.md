@@ -64,13 +64,25 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
 - Lokaler Linux-Testbuild: `recomp/tools/build_linux_test.sh` (alles -O0, ~45 min auf
   2 Kernen), Start: `recomp/tools/run_linux_test.sh /mnt/user-data/uploads/Portal -noshaderapi`.
 
+- 30.11.2026 Lokale Läufe 1–11 (headless, `-noshaderapi`): alle 36 Module laden, DllMains
+  laufen, Engine, Material-System, Steam-Stub, client/server, GameUI, Miles (ohne Gerät),
+  ServerBrowser. Behoben unterwegs: CRT-`memcpy`/`memmove` nativ (`winprep.CRT_NATIVES`,
+  Tabellen mit negativen Indizes), Code-Zeiger aus Relokationen im Code als Wurzeln
+  (Linear-Sweep verliert sich hinter Switch-Tabellen), `xlatb`, `fnstenv/fldenv/fnsave/frstor`,
+  `SDL_PumpEvents`, Steam-Stub im Linux-Test über `dlopen(NULL)`.
+- Lokale Spieldaten in `/mnt/user-data/uploads/Portal`: alle VPKs außer Sound, `hl2/scripts`,
+  wichtige `hl2/resource`, `portal/maps/background1|2`, `testchmb_a_00` (ca. 2,6 GB).
+
 ## Offen / nächste Schritte (Windows-Weg)
 
-1. Erster lokaler Lauf: tier0/vstdlib/launcher-DllMain, dann LauncherMain bis Engine-Start.
+1. Lokale Läufe weiter bis Hauptmenü (headless), dann Map `testchmb_a_00`.
 2. Fehlende Windows-Funktionen nach Bedarf ergänzen (Abbruch nennt den Namen).
+   SEH (`RaiseException`, `RtlUnwind`) fehlt noch: nur nach `Sys_Error` gesehen.
 3. Ton: winmm waveOut auf SDL-Audio (jetzt: „no device", Spiel ohne Ton).
-4. mtld3d: CPU-Entpackung DXT1/3/5 für A13.
-5. CI auf `portal1win` umstellen.
+4. Grafik: shaderapivk.dll → D3D9-Brücke (mtld3d) statt `-noshaderapi`;
+   mtld3d: CPU-Entpackung DXT1/3/5 für A13.
+5. CI auf `portal1win` umstellen: `PORTAL_KEY=… python3 scripts/pack_inputs_windows.py
+   <Portal-Ordner>` → `inputs.7z` in Release `inputs`.
 
 ## Offen (Linux-Weg, falls Besitzer doch `download_depot 400 404` macht)
 

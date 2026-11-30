@@ -110,3 +110,16 @@ int rt_native_change_accessor(CPU *c, uint32_t entry) {
     rt_return(c);
     return 1;
 }
+
+// memcpy/memmove du CRT MSVC statique (memcpy.asm, DLL Windows du jeu ;
+// repérées par tools/winprep.py, CRT_NATIVES). L'original choisit entre
+// rep movsb, SSE2 et des tables de sauts à indices négatifs que le relèvement
+// statique ne suit pas. cdecl (dst, src, n), recouvrement géré, rend dst.
+int rt_native_win_memmove(CPU *c, uint32_t entry) {
+    (void)entry;
+    uint32_t dst = R32(c->esp + 4), src = R32(c->esp + 8), n = R32(c->esp + 12);
+    if (n) memmove(rt_write_span(c, dst, n), rt_span(c, src, n), n);
+    c->eax = dst;
+    rt_return(c);
+    return 1;
+}

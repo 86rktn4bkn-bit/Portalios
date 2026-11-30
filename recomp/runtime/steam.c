@@ -140,6 +140,15 @@ static void *open_library(void) {
     if (handle) return handle;
     const char *path = steam_dylib_path();
     handle = *path ? dlopen(path, RTLD_NOW | RTLD_LOCAL) : NULL;
+#ifdef __linux__
+    // Test Linux de Portalios : stub lié dans l'exécutable (PIE), que glibc
+    // refuse de rouvrir par dlopen ; ses symboles exportés (-rdynamic) suffisent.
+    if (!handle && *path) {
+        char self[PATH_MAX], wanted[PATH_MAX];
+        if (realpath("/proc/self/exe", self) && realpath(path, wanted) && !strcmp(self, wanted))
+            handle = dlopen(NULL, RTLD_NOW);
+    }
+#endif
     if (handle) {
         void *expected = NULL;
         if (!__atomic_compare_exchange_n(&library, &expected, handle, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {

@@ -51,6 +51,11 @@ double rt_sse_round(RT_NOESCAPE CPU *c, double value);
 double rt_x87_round(RT_NOESCAPE CPU *c, double value);
 void rt_cpu_reset(RT_NOESCAPE CPU *c);
 void rt_fxsave(RT_NOESCAPE CPU *c, uint32_t address);
+// Environnement x87 en mode protégé 32 bits (28 octets) et état complet (108).
+void rt_fnstenv(RT_NOESCAPE CPU *c, uint32_t address);
+void rt_fldenv(RT_NOESCAPE CPU *c, uint32_t address);
+void rt_fnsave(RT_NOESCAPE CPU *c, uint32_t address);
+void rt_frstor(RT_NOESCAPE CPU *c, uint32_t address);
 void rt_ldmxcsr(RT_NOESCAPE CPU *c, uint32_t value);
 void rt_cpuid(RT_NOESCAPE CPU *c);
 unsigned rt_guest_cpu_count(void);   // processeurs logiques annoncés (cpu.c)
