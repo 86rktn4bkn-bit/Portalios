@@ -24,6 +24,7 @@
 #include <string.h>
 #include "d3d9_bridge.h"
 #include "metal_ios.h"
+#include "game_ios.h"
 #include "power_ios.h"
 #include "settings.h"
 
@@ -49,9 +50,16 @@ int rt_ios_metal_usable(char *why, size_t size) {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     if (!device) { snprintf(why, size, "no Metal device"); return 0; }
     // Textures BC (DXT1/3/5) : Source n'a pas d'autre format pour ses textures
-    // compressées, et mtld3d les crée telles quelles.
-    if (!device.supportsBCTextureCompression) { snprintf(why, size, "%s: no BC texture compression", device.name.UTF8String); return 0; }
-    snprintf(why, size, "%s, BC textures, %.0f MiB recommended working set", device.name.UTF8String,
+    // compressées, et mtld3d les crée telles quelles. Exception : le build
+    // Windows (portal1win) n'a pas de chemin OpenGL ; mtld3d (patch Portalios)
+    // y annonce alors DXT indisponible et le moteur décompresse sur le CPU.
+    int bc = device.supportsBCTextureCompression;
+    if (!bc && !rt_ios_current_game()->windows) {
+        snprintf(why, size, "%s: no BC texture compression", device.name.UTF8String);
+        return 0;
+    }
+    snprintf(why, size, "%s, %s, %.0f MiB recommended working set", device.name.UTF8String,
+             bc ? "BC textures" : "no BC textures (CPU decompression)",
              (double)device.recommendedMaxWorkingSetSize / (1024.0 * 1024.0));
     return 1;
 }

@@ -15,6 +15,9 @@ typedef struct {
     // FindCommandBase dans sa table virtuelle.
     const char *cvar_interface;
     unsigned find_command_base;
+    // Build des DLL Windows (portal1win) : pas de rendu OpenGL (togl), le
+    // moteur passe toujours par Direct3D 9 (libd3d9metal).
+    int windows;
 } rt_ios_game;
 
 // Profil de ce nom ; Portal 2 pour NULL, "" ou un nom inconnu (builds sans P2Game).

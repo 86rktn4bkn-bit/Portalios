@@ -1,5 +1,5 @@
 #!/bin/bash
-# Rekompiliert Portal aus dem Linux-Depot 404 und baut Portal.app für iPhone
+# Rekompiliert Portal (Windows-DLLs: portal1win, oder Linux-Depot 404: portal1) und baut Portal.app für iPhone
 # (arm64, iOS 17+), ad hoc signiert, mit prep/ und linux/ im App-Paket.
 set -euo pipefail
 W="$GITHUB_WORKSPACE"
@@ -7,6 +7,10 @@ U="$W/recomp"
 IN="$W/inputs"
 PROFILE="${PROFILE:-portal1win}"
 cd "$U"
+if [ "$PROFILE" = portal1win ] && [ ! -f "${METAL_LIB:-}" ]; then
+  echo "::error::portal1win braucht libd3d9metal (kein OpenGL-Weg in den Windows-DLLs); Schritt 'Metal-Renderer' prüfen."
+  exit 1
+fi
 
 python3 - "$IN" "$METAL_LIB" "$PROFILE" > config/local.json <<'EOF'
 import json, os, sys

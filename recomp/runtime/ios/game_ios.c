@@ -31,7 +31,7 @@ static const rt_ios_game games[] = {
     {"portal1", "portal", "portal-userdata", "400", 1, RT_IOS_LAYOUT_PORTAL2, "VEngineCvar004", 10},
     // Portal depuis les DLL Windows (Portalios, tools/winprep.py) : même jeu ; le
     // réglage des ConVar par ICvar (game_state.c) cherche libvstdlib.so et reste inactif.
-    {"portal1win", "portal", "portal-userdata", "400", 1, RT_IOS_LAYOUT_PORTAL2, "VEngineCvar004", 10},
+    {"portal1win", "portal", "portal-userdata", "400", 1, RT_IOS_LAYOUT_PORTAL2, "VEngineCvar004", 10, 1},
 };
 
 const rt_ios_game *rt_ios_game_named(const char *name) {
