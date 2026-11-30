@@ -874,9 +874,16 @@ def lift(entry, insns, entries=frozenset(), callees=None, tables=None, setjmp=No
     resume = set()
     others = _Without(entries, entry)
     switch_cases = set()
+    after_call = set()   # suites d'un call (et de son bourrage nop/int3) : peut-être un appel sans retour
     while pending:
         pc = pending.pop()
         if pc in translated:
+            continue
+        if pc not in insns and pc in after_call:
+            # MSVC : après un appel sans retour (exit, __report_gsfailure...) viennent des
+            # données (table de switch). Si l'appel revient quand même : arrêt explicite.
+            translated[pc] = f'rt_trap(c, {code_address(pc, delta is not None)}, "fell into data after a call");'
+            flow[pc] = []
             continue
         if pc not in insns:
             raise Unsupported(f'no instruction at {pc:#x}')
@@ -891,6 +898,8 @@ def lift(entry, insns, entries=frozenset(), callees=None, tables=None, setjmp=No
         flow[pc] = successors
         pending.extend(successors)
         nxt, op, args = insns[pc]
+        if op == 'call' or (pc in after_call and (op.startswith('nop') or op == 'int3')):
+            after_call.add(nxt)
         if op == 'call' and setjmp is not None:
             try:
                 target = int(args, 0)
@@ -906,7 +915,7 @@ def lift(entry, insns, entries=frozenset(), callees=None, tables=None, setjmp=No
                 return [(pc, kind, ' '.join(insns[pc][1:]).strip()) for pc, kind in sorted(readers.items())]
             if proof.get('entry_live'):
                 report['entry_live'] = (proof['entry_live'][0], described(proof['entry_live'][1]),
-                                        cpuid_probe({pc: insns[pc] for pc in translated}))
+                                        cpuid_probe({pc: insns[pc] for pc in translated if pc in insns}))
             if proof.get('read_after_call'):
                 report['read_after_call'] = [(pc, mask, described(readers))
                                              for pc, mask, readers in proof['read_after_call']]
