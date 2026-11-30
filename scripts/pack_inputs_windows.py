@@ -6,6 +6,7 @@ inputs.7z (AES-256, Dateinamen verschlüsselt), für den Release "inputs".
 
 Inhalt (nur, was der Build braucht; die Spieldaten kopiert Besitzer selbst aufs iPhone):
   inputs/game/bin/<Modul>.dll|.asi|.flt      Windows-Module aus recomp/tools/games.py (portal1win)
+  inputs/game/bin/dxsupport.cfg ...          bin_data aus games.py (Grafikstufen, Haptik)
   inputs/game/portal/bin/client.dll ...
   inputs/game/portal/resource/game.icns      App-Symbol
   inputs/game/hl2/resource/gameui_*.txt      Spracherkennung
@@ -37,6 +38,8 @@ def main():
     if missing:
         sys.exit(f'fehlende Windows-Module: {", ".join(missing)}')
     files = [found[m.lower()] for m in profile['modules']]
+    bin_names = {p.name.lower(): p for p in (game / 'bin').iterdir()}
+    files += [bin_names[n.lower()] for n in profile.get('bin_data', ()) if n.lower() in bin_names]
     files += [game / 'portal/resource/game.icns', *sorted((game / 'hl2/resource').glob('gameui_*.txt'))]
     with py7zr.SevenZipFile(out, 'w', password=key, header_encryption=True) as archive:
         for path in files:

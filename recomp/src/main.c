@@ -66,6 +66,7 @@ int main(int argc, char **argv) {
         // LauncherMain de launcher.dll ; les fichiers passent par runtime/win_file.c.
         if (!images) { fputs("--images is required\n", stderr); return 2; }
         win_paths_init(game, user);
+        win_paths_set_images(images);
         if (rt_init() || rt_load_images(images) || rt_map(0x70000000, 0x800000)) {
             fputs("native runtime initialization failed\n", stderr); return 2;
         }

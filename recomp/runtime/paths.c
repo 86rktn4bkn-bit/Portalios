@@ -129,8 +129,16 @@ static unsigned read_slot(const char *canonical) {
     return h&(READ_CACHE-1);
 }
 static const char *read_path_uncached(const char *path);
+// Portalios : chemins Windows des DLL du jeu (fontconfig, FreeType...) -> hôte.
+extern int rt_win_mode;
+int win_host_path(const char *windows_path, char *out, size_t size);
+static const char *windows_read_path(const char *path) {
+    static _Thread_local char host[PATH_MAX];
+    return win_host_path(path, host, sizeof(host)) ? NULL : host;
+}
 const char *rt_read_path(const char *path) {
     if(rt_is_proc_path(path))return rt_proc_path(path);   // fichiers /proc générés (procfs.c)
+    if(rt_win_mode && path && ((path[0] && path[1]==':') || strchr(path,'\\')))return windows_read_path(path);
     if(!game_root[0])return path;
     char canonical[PATH_MAX]; if(absolute_path(path,canonical))return NULL;
     if(!within(canonical,game_root)) {

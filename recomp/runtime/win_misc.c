@@ -50,20 +50,7 @@ static void u_MessageBoxA(CPU *c) {
             ARG(1) ? (const char *)GPTR(ARG(1)) : "");
     RET(1);   // IDOK
 }
-static void u_GetCursorPos(CPU *c) {
-    int x = 0, y = 0;
-    if (SDL_WasInit(SDL_INIT_VIDEO)) SDL_GetGlobalMouseState(&x, &y);
-    W32(ARG(0), (uint32_t)x); W32(ARG(0) + 4, (uint32_t)y);
-    RET(1);
-}
-static void u_rect(CPU *c) {   // GetClientRect / GetWindowRect (hwnd, rect)
-    int w, h; screen_size(&w, &h);
-    W32(ARG(1), 0); W32(ARG(1) + 4, 0); W32(ARG(1) + 8, (uint32_t)w); W32(ARG(1) + 12, (uint32_t)h);
-    RET(1);
-}
 static void u_AdjustWindowRect(CPU *c) { RET(1); }
-static void u_ShowCursor(CPU *c) { static int32_t count; count += ARG(0) ? 1 : -1; RET((uint32_t)count); }
-static void u_GetKeyState(CPU *c) { RET(0); }
 static void u_MapVirtualKeyExA(CPU *c) { RET(0); }
 static void u_GetKeyboardLayout(CPU *c) { RET(0x04090409u); }
 static void u_GetKeyboardLayoutList(CPU *c) { if (ARG(0) && ARG(1)) W32(ARG(1), 0x04090409u); RET(1); }
@@ -85,7 +72,6 @@ static void u_SystemParametersInfoA(CPU *c) {
     }
     RET(0);
 }
-static void u_RegisterWindowMessageA(CPU *c) { static uint32_t next = 0xc000; RET(next++); }
 static void u_GetWindowThreadProcessId(CPU *c) { if (ARG(1)) W32(ARG(1), 0x1000); RET(win_thread_id(c)); }
 static void u_LoadStringA(CPU *c) { if (ARG(3)) W8(ARG(2), 0); RET(0); }
 static void u_DialogBoxParamA(CPU *c) { RET(0xffffffffu); }
@@ -235,35 +221,27 @@ static void w_select(CPU *c) { RET(0); }
 static const WinApi misc_apis[] = {
     // user32
     {"user32!GetSystemMetrics", u_GetSystemMetrics, 1}, {"user32!MessageBoxA", u_MessageBoxA, 4},
-    {"user32!GetCursorPos", u_GetCursorPos, 1}, {"user32!SetCursorPos", u_one, 2}, {"user32!ShowCursor", u_ShowCursor, 1},
     {"user32!SetCursor", u_zero, 1}, {"user32!LoadCursorA", u_handle, 2}, {"user32!LoadCursorFromFileA", u_handle, 1},
     {"user32!LoadIconA", u_handle, 2}, {"user32!LoadImageA", u_handle, 6}, {"user32!CopyIcon", u_handle, 1},
     {"user32!CreateIconIndirect", u_handle, 1}, {"user32!DestroyIcon", u_one, 1}, {"user32!DestroyCursor", u_one, 1},
     {"user32!GetIconInfo", u_zero, 2}, {"user32!DrawIconEx", u_one, 9},
-    {"user32!GetKeyState", u_GetKeyState, 1}, {"user32!MapVirtualKeyExA", u_MapVirtualKeyExA, 3},
+    {"user32!MapVirtualKeyExA", u_MapVirtualKeyExA, 3},
     {"user32!GetKeyboardLayout", u_GetKeyboardLayout, 1}, {"user32!GetKeyboardLayoutList", u_GetKeyboardLayoutList, 2},
     {"user32!LoadKeyboardLayoutA", u_GetKeyboardLayout, 2}, {"user32!ActivateKeyboardLayout", u_GetKeyboardLayout, 2},
-    {"user32!GetClientRect", u_rect, 2}, {"user32!GetWindowRect", u_rect, 2},
     {"user32!AdjustWindowRect", u_AdjustWindowRect, 3}, {"user32!AdjustWindowRectEx", u_AdjustWindowRect, 4},
-    {"user32!ClientToScreen", u_one, 2}, {"user32!ScreenToClient", u_one, 2},
-    {"user32!PeekMessageA", u_zero, 5}, {"user32!GetMessageA", u_zero, 4}, {"user32!TranslateMessage", u_zero, 1},
-    {"user32!DispatchMessageA", u_zero, 1}, {"user32!PostMessageA", u_one, 4}, {"user32!SendMessageA", u_zero, 4},
-    {"user32!PostQuitMessage", u_zero, 1}, {"user32!DefWindowProcA", u_zero, 4}, {"user32!DefWindowProcW", u_zero, 4},
-    {"user32!CallWindowProcA", u_zero, 5}, {"user32!CallWindowProcW", u_zero, 5},
-    {"user32!RegisterClassA", u_one, 1}, {"user32!RegisterClassW", u_one, 1},
-    {"user32!UnregisterClassA", u_one, 2}, {"user32!UnregisterClassW", u_one, 2},
-    {"user32!CreateWindowExA", u_hwnd, 12}, {"user32!CreateWindowExW", u_hwnd, 12}, {"user32!DestroyWindow", u_one, 1},
-    {"user32!ShowWindow", u_one, 2}, {"user32!UpdateWindow", u_one, 1}, {"user32!MoveWindow", u_one, 6},
-    {"user32!SetWindowPos", u_one, 7}, {"user32!SetWindowTextA", u_one, 2}, {"user32!SetWindowTextW", u_one, 2},
-    {"user32!GetWindowLongA", u_zero, 2}, {"user32!GetWindowLongW", u_zero, 2},
-    {"user32!SetWindowLongA", u_zero, 3}, {"user32!SetWindowLongW", u_zero, 3},
-    {"user32!IsWindow", u_zero, 1}, {"user32!IsWindowVisible", u_one, 1}, {"user32!IsWindowEnabled", u_one, 1},
-    {"user32!IsIconic", u_zero, 1}, {"user32!GetParent", u_zero, 1}, {"user32!GetWindow", u_zero, 2},
-    {"user32!GetTopWindow", u_zero, 1}, {"user32!GetDesktopWindow", u_hwnd, 0}, {"user32!GetForegroundWindow", u_hwnd, 0},
-    {"user32!GetActiveWindow", u_hwnd, 0}, {"user32!GetFocus", u_hwnd, 0}, {"user32!SetFocus", u_zero, 1},
-    {"user32!SetActiveWindow", u_zero, 1}, {"user32!SetForegroundWindow", u_one, 1}, {"user32!SetCapture", u_zero, 1},
-    {"user32!ReleaseCapture", u_one, 0}, {"user32!FindWindowA", u_zero, 2}, {"user32!EnumWindows", u_one, 2},
-    {"user32!EnumChildWindows", u_one, 3}, {"user32!WindowFromPoint", u_zero, 2},
+    
+    
+
+
+    {"user32!UpdateWindow", u_one, 1}, 
+    {"user32!SetWindowTextA", u_one, 2}, {"user32!SetWindowTextW", u_one, 2},
+    
+    {"user32!IsWindowEnabled", u_one, 1},
+    {"user32!IsIconic", u_zero, 1}, {"user32!GetWindow", u_zero, 2},
+    {"user32!GetTopWindow", u_zero, 1}, {"user32!GetDesktopWindow", u_hwnd, 0}, 
+    {"user32!SetActiveWindow", u_zero, 1}, {"user32!SetForegroundWindow", u_one, 1}, 
+    {"user32!FindWindowA", u_zero, 2}, 
+    {"user32!EnumChildWindows", u_one, 3}, 
     {"user32!FlashWindow", u_one, 2}, {"user32!FlashWindowEx", u_one, 1},
     {"user32!GetDC", u_hdc, 1}, {"user32!ReleaseDC", u_one, 2}, {"user32!BeginPaint", u_hdc, 2}, {"user32!EndPaint", u_one, 2},
     {"user32!InvalidateRect", u_one, 3}, {"user32!ValidateRect", u_one, 2}, {"user32!FillRect", u_one, 3},
@@ -272,7 +250,7 @@ static const WinApi misc_apis[] = {
     {"user32!GetClipboardData", u_zero, 1}, {"user32!SetClipboardData", u_zero, 2},
     {"user32!ChangeDisplaySettingsA", u_zero, 2}, {"user32!ChangeDisplaySettingsExA", u_zero, 5},
     {"user32!EnumDisplaySettingsA", u_EnumDisplaySettingsA, 3}, {"user32!SystemParametersInfoA", u_SystemParametersInfoA, 4},
-    {"user32!RegisterWindowMessageA", u_RegisterWindowMessageA, 1}, {"user32!GetWindowThreadProcessId", u_GetWindowThreadProcessId, 2},
+    {"user32!GetWindowThreadProcessId", u_GetWindowThreadProcessId, 2},
     {"user32!SetTimer", u_one, 4}, {"user32!LoadStringA", u_LoadStringA, 4},
     {"user32!DialogBoxParamA", u_DialogBoxParamA, 5}, {"user32!EndDialog", u_one, 2},
     {"user32!GetDlgItemInt", u_GetDlgItemInt, 4}, {"user32!SetDlgItemInt", u_one, 4}, {"user32!SetDlgItemTextA", u_one, 3},

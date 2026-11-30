@@ -892,4 +892,33 @@ static int sdl_video(CPU *c, const char *name) {
     if (RT_ENV_FLAG("P2_SDL_TRACE") || RT_ENV_FLAG("RT_SDL_TRACE")) fprintf(stderr, "[sdl] %s(%#x, %#x, %#x) = %#x\n", name, rt_arg32(c, 0), rt_arg32(c, 1), rt_arg32(c, 2), r);
     return 1;
 }
+// Portalios (build Windows) : fenêtre de jeu créée par user32!CreateWindowExA
+// (runtime/win_window.c) comme le ferait SDL_CreateWindow de launcher.so : même
+// échelle, même vue Metal ; renvoie la poignée invitée (le HWND que shaderapivk
+// donne ensuite à Direct3D 9), 0 en cas d'échec.
+uint32_t rt_sdl_create_game_window(const char *title, int w, int h) {
+    if (!pthread_main_np()) return 0;
+    if (!SDL_WasInit(SDL_INIT_VIDEO) && SDL_InitSubSystem(SDL_INIT_VIDEO)) return 0;
+#ifdef __APPLE__
+    uint32_t guest_flags = SDL_WINDOW_VULKAN | SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI;
+#else
+    uint32_t guest_flags = SDL_WINDOW_SHOWN;
+#endif
+    uint32_t flags = rt_sdl_window_flags(guest_flags) | (hidden_windows() ? SDL_WINDOW_HIDDEN : 0);
+    SDL_Window *window = create_window(title ? title : "Portal", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags);
+    if (!window) { fprintf(stderr, "[win] game window: %s\n", SDL_GetError()); return 0; }
+    uint32_t handle = rt_handle_new(window, RT_SDL_WINDOW);
+    if (!handle) { SDL_DestroyWindow(window); return 0; }
+    if (flags & SDL_WINDOW_METAL) create_metal_view(window);
+    return handle;
+}
+void rt_sdl_destroy_game_window(uint32_t handle) {
+    SDL_Window *window = rt_handle_get(handle, RT_SDL_WINDOW);
+    if (!window) return;
+    rt_handle_free(handle, RT_SDL_WINDOW);
+    destroy_metal_view(window);
+    rt_mouse_forget_window(window);
+    SDL_DestroyWindow(window);
+}
+
 RT_SHIM_PROVIDER(sdl_video)

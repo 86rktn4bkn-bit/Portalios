@@ -77,6 +77,7 @@ const char *win_guest_ansi(uint32_t address);   // NULL si address == 0
 
 // Chemins Windows -> hôte. Racine factice « C:\Portal » = dossier du jeu.
 void win_paths_init(const char *game_dir, const char *user_dir);
+void win_paths_set_images(const char *images_dir);   // <prep>/bin : fichiers bin_data
 const char *win_game_dir(void);
 const char *win_user_dir(void);
 // Chemin Windows (ANSI/UTF-8) -> chemin hôte réel (casse corrigée composant par

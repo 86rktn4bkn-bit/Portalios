@@ -145,6 +145,10 @@ GAMES = {
                  'video_services.dll', 'unicode.dll', 'Mss32.dll', 'mssmp3.asi', 'mssvoice.asi', 'mssds3d.flt',
                  'mssdsp.flt', 'msseax.flt', 'mssdolby.flt', 'msssrs.flt',
                  'client.dll', 'server.dll', 'gamepadui.dll'),
+        # Non-module files the engine reads from bin/ (C:\\Portal\\bin): copied to
+        # prep/bin, served by runtime/win_file.c when the game folder has no bin/
+        # (on iOS only portal/, hl2/ and platform/ are copied to the device).
+        bin_data=('dxsupport.cfg', 'dxsupport_episodic.cfg', 'dxsupport_sp.cfg', 'vidcfg.bin', 'basehaptics.txt'),
         mod='portal',
         excluded=frozenset(),
         roots='config/portal1win-roots.json',

@@ -22,6 +22,7 @@ jobs=$(nproc)
 ls runtime/*.c | xargs -P "$jobs" -I{} bash -c 'compile {} '"$OBJ"'/rt_$(basename {} .c).o '"${FL[*]}"
 compile src/main.c "$OBJ/main.o" "${FL[@]}" -DRT_GAME_PROGRAM="\"$PROGRAM\""
 compile runtime/ios/steam_stub.c "$OBJ/steam_stub.o" "${FL[@]}" -DTARGET_OS_IPHONE=1
+compile runtime/linux/null_d3d9.c "$OBJ/null_d3d9.o" "${FL[@]}"   # P2_NULL_D3D9=1
 compile runtime/ios/steam_stub_generated.c "$OBJ/steam_stub_generated.o" "${FL[@]}" -DTARGET_OS_IPHONE=1
 ls "$BUILD"/gen/src/*.c | xargs -P "$jobs" -I{} bash -c 'compile {} '"$OBJ"'/gen_$(basename {} .c).o '"${GEN[*]}"
 clang -rdynamic -o "$BUILD/linux-native" "$OBJ"/*.o -lSDL2 -lfreetype -lfontconfig -lGL -lopenal -lm -lpthread -ldl

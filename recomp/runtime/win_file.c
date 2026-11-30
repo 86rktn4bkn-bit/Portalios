@@ -15,11 +15,12 @@
 #include <time.h>
 #include <unistd.h>
 
-static char game_dir[1024], user_dir[1024], current_dir[1024] = WIN_ROOT;
+static char game_dir[1024], user_dir[1024], current_dir[1024] = WIN_ROOT, images_dir[1024];
 static pthread_mutex_t path_lock = PTHREAD_MUTEX_INITIALIZER;
 const char *win_game_dir(void) { return game_dir; }
 const char *win_user_dir(void) { return user_dir; }
 const char *win_current_directory(void) { return current_dir; }
+void win_paths_set_images(const char *images) { if (images && !realpath(images, images_dir)) snprintf(images_dir, sizeof(images_dir), "%s", images); }
 void win_paths_init(const char *game, const char *user) {
     if (!realpath(game, game_dir)) snprintf(game_dir, sizeof(game_dir), "%s", game);
     snprintf(user_dir, sizeof(user_dir), "%s", user && *user ? user : game_dir);
@@ -42,7 +43,13 @@ void win_full_path(const char *path, char *out, size_t size) {
     const char *p = path;
     if (!strncmp(p, "\\\\?\\", 4) || !strncmp(p, "//?/", 4)) p += 4;
     size_t n = 0;
-    if (((p[0] | 32) >= 'a' && (p[0] | 32) <= 'z') && p[1] == ':') {
+    if (((p[0] | 32) >= 'a' && (p[0] | 32) <= 'z') && p[1] == ':' && p[2] != '\\' && p[2] != '/') {
+        // « C:x » : relatif au répertoire courant de ce lecteur (« C:. » = répertoire courant).
+        pthread_mutex_lock(&path_lock);
+        if ((current_dir[0] | 32) == (p[0] | 32)) n = (size_t)snprintf(work, sizeof(work), "%s\\%s", current_dir, p + 2);
+        else n = (size_t)snprintf(work, sizeof(work), "%c:\\%s", p[0] & ~32, p + 2);
+        pthread_mutex_unlock(&path_lock);
+    } else if (((p[0] | 32) >= 'a' && (p[0] | 32) <= 'z') && p[1] == ':') {
         n = (size_t)snprintf(work, sizeof(work), "%c:\\%s", p[0] & ~32, p + 2);
     } else if (p[0] == '\\' || p[0] == '/') {
         n = (size_t)snprintf(work, sizeof(work), "C:%s", p);
@@ -64,7 +71,10 @@ void win_full_path(const char *path, char *out, size_t size) {
     }
     size_t at = (size_t)snprintf(result, sizeof(result), "%c:", work[0]);
     for (int i = 0; i < count && at < sizeof(result); ++i) at += (size_t)snprintf(result + at, sizeof(result) - at, "\\%s", parts[i]);
-    if (!count) snprintf(result + at, sizeof(result) - at, "\\");
+    // Comme Windows : une barre finale est gardée (« C:\\a\\ » reste un dossier), « \\. » non.
+    size_t length = strlen(path);
+    int trailing = length && (path[length - 1] == '\\' || path[length - 1] == '/');
+    if (!count || (trailing && at + 1 < sizeof(result))) snprintf(result + at, sizeof(result) - at, "\\");
     snprintf(out, size, "%s", result);
 }
 // Composant `name` de `dir` sans tenir compte de la casse ; 0 si trouvé (corrigé dans out).
@@ -98,6 +108,9 @@ static void resolve_case(const char *root, const char *rest, char *out, size_t s
 int win_host_path(const char *windows_path, char *out, size_t size) {
     char full[2048];
     win_full_path(windows_path, full, sizeof(full));
+    static int trace = -1;
+    if (trace < 0) { const char *t = getenv("P2_WIN_TRACE_PATHS"); trace = t && *t ? 1 : 0; }
+    if (trace && strcasestr(windows_path, getenv("P2_WIN_TRACE_PATHS"))) fprintf(stderr, "[win] path %s -> %s\n", windows_path, full);
     const char *root = WIN_ROOT;
     size_t root_len = strlen(root);
     char rest[2048];
@@ -121,6 +134,16 @@ int win_host_path(const char *windows_path, char *out, size_t size) {
     struct stat st;
     if (!stat(exact, &st)) { snprintf(out, size, "%s", exact); return 0; }
     resolve_case(base, trimmed, out, size);
+    // bin/dxsupport.cfg... : absents du dossier du jeu (iOS : seuls portal, hl2 et
+    // platform sont copiés), pris dans <prep>/bin (tools/gameprep.py, bin_data).
+    if (base == game_dir && images_dir[0] && !strncasecmp(trimmed, "bin/", 4) && !strchr(trimmed + 4, '/')
+        && stat(out, &st)) {
+        char prepared[2048];
+        snprintf(prepared, sizeof(prepared), "%s/bin", images_dir);
+        char found[2048];
+        resolve_case(prepared, trimmed + 4, found, sizeof(found));
+        if (!stat(found, &st)) snprintf(out, size, "%s", found);
+    }
     return 0;
 }
 void win_path_invalidate(void) {}
@@ -564,6 +587,7 @@ static void full_path(CPU *c, int wide) {
     if (wide) win_wide_to_utf8(ARG(0), windows, sizeof(windows));
     else snprintf(windows, sizeof(windows), "%s", (const char *)GPTR(ARG(0)));
     win_full_path(windows, full, sizeof(full));
+    if (getenv("P2_WIN_TRACE_PATHS")) fprintf(stderr, "[win] GetFullPathName(%s) -> %s\n", windows, full);
     size_t n = strlen(full);
     if (n + 1 > size) RET(n + 1);
     const char *last = strrchr(full, '\\');

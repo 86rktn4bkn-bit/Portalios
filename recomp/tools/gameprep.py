@@ -68,6 +68,22 @@ def plan_pe(config):
     return winprep.plan([found[name.lower()] for name in game['modules']])
 
 
+def copy_bin_data(config, out):
+    """bin/ files of a `format: pe` profile that are not modules (dxsupport.cfg...)
+    into <prep>/bin, where runtime/win_file.c finds them without the game's bin/."""
+    import shutil
+    game = games.profile(config)
+    root = Path(config['game_root'])
+    (out / 'bin').mkdir(exist_ok=True)
+    names = {p.name.lower(): p for p in (root / 'bin').iterdir()} if (root / 'bin').is_dir() else {}
+    for name in game.get('bin_data', ()):
+        source = names.get(name.lower())
+        if source:
+            shutil.copy2(source, out / 'bin' / source.name)
+        else:
+            print(f'gameprep: bin/{name} missing under {root} (optional)')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     games.add_argument(parser)
@@ -84,6 +100,7 @@ def main():
                    '--program', games.profile(config)['program']]
         command.extend(f'{p}@{base:#x}' for p, base in modules)
         subprocess.run(command, check=True)
+        copy_bin_data(config, out)
         return
     if not config.get('linux_root'):
         parser.exit(1, f'no linux_root for {config["game"]} in {args.config}: run ./setup.sh --game {config["game"]}\n')

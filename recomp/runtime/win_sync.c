@@ -145,17 +145,28 @@ static void k_WaitForMultipleObjects(CPU *c) {
     for (uint32_t i = 0; i < count; ++i) handles[i] = R32(ARG(1) + 4 * i);
     RET(wait_objects(c, handles, count, ARG(2) != 0, ARG(3)));
 }
+int win_messages_pending(void);   // win_window.c
+// Objets et file de messages (runtime/win_window.c) : tranches de 4 ms ; un
+// message en attente rend WAIT_OBJECT_0 + count comme Windows (QS_* non filtrés).
 static void k_MsgWaitForMultipleObjects(CPU *c) {
-    // Pas de file de messages Win32 : seulement les objets (QS_* ignorés).
-    uint32_t count = ARG(0), handles[64];
-    if (!count) {   // attente pure de messages : on dort le délai
-        uint32_t ms = ARG(3);
-        if (ms && ms != WIN_INFINITE) { unsigned s = rt_guest_suspend(); usleep(ms * 1000u); rt_guest_resume(s); }
-        RET(WIN_WAIT_TIMEOUT);
-    }
+    uint32_t count = ARG(0), handles[64], all = ARG(2) != 0, ms = ARG(3);
     if (count > 64) RET(WIN_WAIT_FAILED);
     for (uint32_t i = 0; i < count; ++i) handles[i] = R32(ARG(1) + 4 * i);
-    RET(wait_objects(c, handles, count, ARG(2) != 0, ARG(3)));
+    struct timespec start; clock_gettime(CLOCK_MONOTONIC, &start);
+    for (;;) {
+        if (win_messages_pending()) RET(WIN_WAIT_OBJECT_0 + count);
+        struct timespec now; clock_gettime(CLOCK_MONOTONIC, &now);
+        uint64_t spent = (uint64_t)(now.tv_sec - start.tv_sec) * 1000 + (uint64_t)((now.tv_nsec - start.tv_nsec) / 1000000);
+        uint32_t left = ms == WIN_INFINITE ? 4 : spent >= ms ? 0 : (uint32_t)(ms - spent);
+        uint32_t slice = left < 4 ? left : 4;
+        if (count) {
+            uint32_t r = wait_objects(c, handles, count, all, slice);
+            if (r != WIN_WAIT_TIMEOUT) RET(r);
+        } else if (slice) {
+            unsigned saved = rt_guest_suspend(); usleep(slice * 1000u); rt_guest_resume(saved);
+        }
+        if (ms != WIN_INFINITE && spent >= ms) RET(WIN_WAIT_TIMEOUT);
+    }
 }
 static void k_SignalObjectAndWait(CPU *c) {
     WinObject *o = win_object(ARG(0), WIN_OBJ_FREE);
