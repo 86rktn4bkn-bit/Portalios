@@ -101,13 +101,17 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
   Bild-Hooks (Pause im Hintergrund, Szene, Spielzustand) laufen aus PeekMessage;
   `game_state.c` ruft engine.dll/vstdlib.dll per `__thiscall`.
 
+- 30.11.2026 19:07 UTC: **erster voller CI-Build portal1win erfolgreich** (Run 46485246359,
+  31 min: 116.427 Funktionen, 643 MB C, 271 Dateien, Programm 190 MB, IPA 85 MB, mit
+  libd3d9metal). IPA verschlüsselt in Release `ipa-latest` → Besitzer testet.
+
 ## Offen / nächste Schritte (Windows-Weg)
 
 1. Lokale Läufe weiter bis Hauptmenü (headless), dann Map `testchmb_a_00`.
 2. Fehlende Windows-Funktionen nach Bedarf ergänzen (Abbruch nennt den Namen).
    SEH (`RaiseException`, `RtlUnwind`) fehlt noch: nur nach `Sys_Error` gesehen.
-3. Erster voller CI-Build portal1win (Laufzeit, Fehler) → IPA `ipa-latest` → Besitzer testet
-   auf dem iPhone (Grafik über shaderapivk → mtld3d, Log `Documents/game.log`).
+3. Besitzer testet die IPA auf dem iPhone (Grafik über shaderapivk → mtld3d); bei Fehlern
+   `game.log` aus den App-Dateien auswerten (Einstellungen → Portal → Protokoll).
 4. Neue DLL-Version von Valve: `PORTAL_KEY=… python3 scripts/pack_inputs_windows.py
    <Portal-Ordner>` und `inputs.7z` im Zweig `inputs` ersetzen.
 
