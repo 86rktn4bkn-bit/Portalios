@@ -194,6 +194,13 @@ int main(int argc, char **argv) {
                     getenv("P2_IOS_RENDER_SCALE") ? getenv("P2_IOS_RENDER_SCALE") : "par défaut");
         }
     }
+    // Portalios : sans textures BC (A13), le moteur décompresse DXT en RGBA sur le
+    // CPU (4 à 8 fois plus de mémoire) ; un niveau de mip en moins sauf choix contraire.
+    if (getenv("P2_IOS_NO_BC") && count + 2 < 256) {
+        int present = 0;
+        for (int i = 1; i < count; ++i) present |= !strcmp(arguments[i], "+mat_picmip");
+        if (!present) { push("+mat_picmip"); push("1"); fprintf(stderr, "[ios] pas de textures BC : +mat_picmip 1\n"); }
+    }
     arguments[count] = NULL;
     fprintf(stderr, "[ios] %d arguments, Steam : stub iOS (%s)\n", count, exe);
     return p2_main(count, arguments);

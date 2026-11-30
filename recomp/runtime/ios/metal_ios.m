@@ -58,6 +58,7 @@ int rt_ios_metal_usable(char *why, size_t size) {
         snprintf(why, size, "%s: no BC texture compression", device.name.UTF8String);
         return 0;
     }
+    if (!bc) setenv("P2_IOS_NO_BC", "1", 1);   // ios/main_ios.c : textures réduites (mat_picmip)
     snprintf(why, size, "%s, %s, %.0f MiB recommended working set", device.name.UTF8String,
              bc ? "BC textures" : "no BC textures (CPU decompression)",
              (double)device.recommendedMaxWorkingSetSize / (1024.0 * 1024.0));

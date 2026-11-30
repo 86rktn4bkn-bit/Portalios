@@ -24,7 +24,7 @@ if [ -z "${PORTAL_KEY:-}" ]; then
 elif [ "$fetched" != true ]; then
   echo "::warning::inputs.7z fehlt (Release oder Zweig 'inputs'): nur die Werkzeugkette wurde gebaut."
 else
-  first=$(ls enc/inputs.7z enc/inputs.7z.001 2>/dev/null | head -1)
+  first=$(ls enc/inputs.7z enc/inputs.7z.001 2>/dev/null | head -1 || true)
   7zz x -y -bso0 -bsp0 -p"$PORTAL_KEY" -o"$GITHUB_WORKSPACE" "$first"
   rm -rf enc
   if [ -f inputs/game/bin/engine.dll ]; then
