@@ -94,6 +94,13 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
   Lokaler Test: `P2_NULL_D3D9=1 TIMEOUT=400 tools/run_linux_test.sh /mnt/user-data/uploads/Portal
   -condebug +map testchmb_a_00` → `portal/console.log`.
 
+- Eingabe Ende-zu-Ende geprüft: `P2_WIN_TEST_TYPE='60:\`echo inputworks|'` tippt per
+  SDL-Ereignissen in die Konsole → `inputworks` steht in `portal/console.log`.
+  500 s in testchmb_a_00 ohne Absturz (lokal fehlen nur Sound-VPKs).
+- iOS: Fenster geht über `rt_ios_create_window` (Szene, Touch-Steuerung), die
+  Bild-Hooks (Pause im Hintergrund, Szene, Spielzustand) laufen aus PeekMessage;
+  `game_state.c` ruft engine.dll/vstdlib.dll per `__thiscall`.
+
 ## Offen / nächste Schritte (Windows-Weg)
 
 1. Lokale Läufe weiter bis Hauptmenü (headless), dann Map `testchmb_a_00`.
