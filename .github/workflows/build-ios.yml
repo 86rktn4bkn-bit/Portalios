@@ -1,0 +1,108 @@
+# Baut Portal (Steam-App 400) als unsignierte iOS-App (IPA) für Sideloadly.
+#
+# Ablauf: source-recomp (gepinnter Commit) holen und patchen → iOS-Abhängigkeiten
+# (SDL2, FreeType, gl4es) → optional libd3d9metal (Metal-Renderer) → verschlüsselte
+# Eingaben (Linux-Depot 404 aus eigene eigener Steam-Kopie) entschlüsseln →
+# rekompilieren → IPA verschlüsselt im Release "ipa-latest" ablegen.
+#
+# Das Repo ist öffentlich: Valve-Dateien und alles, was daraus erzeugt wird,
+# liegen nur verschlüsselt (Secret PORTAL_KEY) auf GitHub und werden nie gecacht.
+name: iOS-IPA bauen
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ios
+  cancel-in-progress: true
+
+env:
+  UPSTREAM_REPO: https://github.com/kanapitsas/source-recomp.git
+  UPSTREAM_REV: 44192e1438ea48bc29dc19afd1d4c01509cd561b
+  MTLD3D_REPO: https://github.com/kanapitsas/mtld3d.git
+  MTLD3D_REV: 101f37d3d45c760e95e20176f758b9d309c23885   # wie setup.sh von UPSTREAM_REV
+  BUNDLE_ID: com.portalios.portal
+  GAME_LANGUAGE: german
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Umgebung anzeigen
+        id: env
+        run: |
+          xcodebuild -version
+          echo "iOS-SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "Kerne: $(sysctl -n hw.ncpu), RAM: $(( $(sysctl -n hw.memsize) / 1073741824 )) GB"
+          python3 --version
+          echo "xcode=$(xcodebuild -version | head -1 | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+
+      - name: source-recomp holen und patchen
+        run: |
+          git init -q upstream
+          git -C upstream fetch -q --depth 1 "$UPSTREAM_REPO" "$UPSTREAM_REV"
+          git -C upstream checkout -q FETCH_HEAD
+          for p in patches/*.patch; do
+            echo "Patch: $p"
+            git -C upstream apply "$GITHUB_WORKSPACE/$p"
+          done
+
+      - name: Werkzeuge installieren
+        run: brew install ninja sevenzip
+
+      # Nur Open-Source-Abhängigkeiten im Cache, nie etwas aus den Spieldateien.
+      - name: iOS-Abhängigkeiten aus dem Cache
+        id: deps-cache
+        uses: actions/cache@v4
+        with:
+          path: ios-deps/device
+          key: ios-deps-${{ steps.env.outputs.xcode }}-${{ hashFiles('upstream/ios/deps/*') }}
+
+      - name: iOS-Abhängigkeiten bauen (SDL2, FreeType, gl4es)
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        run: |
+          P2_IOS_DEPS="$GITHUB_WORKSPACE/ios-deps" upstream/ios/deps/build.sh device || {
+            for f in ios-deps/log-device-*.txt; do echo "== $f"; tail -40 "$f"; done; exit 1; }
+
+      - name: Patches prüfen (Syntax, ohne Spieldateien)
+        run: |
+          python3 -m py_compile upstream/tools/build_ios.py upstream/tools/language.py
+          xcrun --sdk iphoneos clang -target arm64-apple-ios17.0 -fsyntax-only -Wall \
+            -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
+            -Iupstream/runtime -Iupstream/runtime/ios \
+            -Iios-deps/device/include -Iios-deps/device/include/SDL2 upstream/ios/main_ios.c
+          echo "Patches OK"
+
+      - name: Metal-Renderer libd3d9metal (optional, sonst OpenGL)
+        id: metal
+        continue-on-error: true
+        run: scripts/build_metal.sh
+
+      - name: Eingaben entschlüsseln
+        id: inputs
+        env:
+          PORTAL_KEY: ${{ secrets.PORTAL_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/fetch_inputs.sh
+
+      - name: Portal rekompilieren und App bauen
+        if: steps.inputs.outputs.ready == 'true'
+        env:
+          METAL_LIB: ${{ steps.metal.outputs.lib }}
+        run: scripts/build_portal.sh
+
+      - name: IPA verschlüsselt veröffentlichen
+        if: steps.inputs.outputs.ready == 'true'
+        env:
+          PORTAL_KEY: ${{ secrets.PORTAL_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/publish_ipa.sh

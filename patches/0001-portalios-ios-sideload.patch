@@ -1,0 +1,95 @@
+diff --git a/ios/main_ios.c b/ios/main_ios.c
+index 1850648..82faad6 100644
+--- a/ios/main_ios.c
++++ b/ios/main_ios.c
+@@ -9,6 +9,7 @@
+ // <jeu>-userdata (portal2-userdata, hl2-userdata), prep, game et linux de
+ // Documents (s'ils existent). Le jeu vient de l'Info.plist (runtime/ios/game_ios.c).
+ #include <SDL_main.h>
++#include <SDL_messagebox.h>
+ #include <CoreFoundation/CoreFoundation.h>
+ #include <limits.h>
+ #include <mach-o/dyld.h>
+@@ -148,7 +149,29 @@ int main(int argc, char **argv) {
+             snprintf(path, sizeof(path), "%s/%s", documents, defaults[d].folder ? defaults[d].folder : game->userdata);
+             if (present) continue;
+             if (defaults[d].create) mkdir(path, 0755);
+-            else if (stat(path, &st) || !S_ISDIR(st.st_mode)) continue;
++            else if (stat(path, &st) || !S_ISDIR(st.st_mode)) {
++                // Portalios: prep and linux can ship inside the app bundle (IPA built
++                // on CI, installed with Sideloadly); the game data can sit straight in
++                // Documents (portal/, hl2/, platform/) instead of Documents/game.
++                char gameinfo[PATH_MAX];
++                snprintf(gameinfo, sizeof(gameinfo), "%s/%s/gameinfo.txt", documents, game->mod);
++                if (!strcmp(defaults[d].folder, "game") && !stat(gameinfo, &st))
++                    snprintf(path, sizeof(path), "%s", documents);
++                else
++                    snprintf(path, sizeof(path), "%s/%s", bundle, defaults[d].folder);
++                if (stat(path, &st) || !S_ISDIR(st.st_mode)) {
++                    if (!strcmp(defaults[d].folder, "game")) {
++                        fprintf(stderr, "[ios] données du jeu absentes : %s/game\n", documents);
++                        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Game data missing",
++                            "Copy the folders portal, hl2 and platform from your PC copy of the game "
++                            "into this app's Documents (Apple Devices app on Windows > Files > Portal), "
++                            "either directly or inside a folder named game. Then start the app again.", NULL);
++                        return 3;
++                    }
++                    continue;
++                }
++                fprintf(stderr, "[ios] %s : %s\n", defaults[d].option, path);
++            }
+             memmove(arguments + 3, arguments + 1, (size_t)(count - 1) * sizeof(*arguments));
+             arguments[1] = strdup(defaults[d].option); arguments[2] = strdup(path);
+             count += 2;
+diff --git a/ios/unsigned.entitlements b/ios/unsigned.entitlements
+new file mode 100644
+index 0000000..90295c8
+--- /dev/null
++++ b/ios/unsigned.entitlements
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
++<plist version="1.0">
++<dict>
++    <key>com.apple.developer.kernel.increased-memory-limit</key>
++    <true/>
++</dict>
++</plist>
+diff --git a/tools/build_ios.py b/tools/build_ios.py
+index b4d42c6..a20c9d0 100644
+--- a/tools/build_ios.py
++++ b/tools/build_ios.py
+@@ -142,8 +142,20 @@ def main():
+     settings_for_game(app / 'Settings.bundle/Root.plist', game['name'])
+     app_icon(app, config, game['icon'])
+     (app / 'launch.args').write_text(''.join(f'{word}\n' for word in launch_args(game, config)))
++    if os.environ.get('P2_IOS_EMBED_DATA') == '1':
++        # Portalios: prep and the Linux depot travel inside the app, so the player
++        # only copies the game data (portal, hl2, platform) to Documents
++        # (ios/main_ios.c falls back to these folders of the bundle).
++        for name, source in (('prep', build_dir / 'prep'), ('linux', Path(config['linux_root']))):
++            shutil.rmtree(app / name, ignore_errors=True)
++            shutil.copytree(source, app / name, ignore_dangling_symlinks=True)
++            print(f'{app / name} : copié depuis {source}')
+     if args.target == 'sim':
+         subprocess.run(['codesign', '-s', '-', '-f', str(app)], check=True)
++    elif os.environ.get('P2_IOS_UNSIGNED') == '1':
++        # Portalios: ad hoc signature only; Sideloadly signs again with the player's Apple ID.
++        subprocess.run(['codesign', '-f', '-s', '-', '--entitlements', str(ROOT / 'ios/unsigned.entitlements'),
++                        '--generate-entitlement-der', str(app)], check=True)
+     else:
+         subprocess.run([sys.executable, str(ROOT / 'ios/signing/sign.py'), str(app)], check=True)
+     size = (app / game['ios_executable']).stat().st_size
+diff --git a/tools/language.py b/tools/language.py
+index 7be0723..ad70b59 100644
+--- a/tools/language.py
++++ b/tools/language.py
+@@ -83,7 +83,7 @@ def system_language():
+ 
+ # Folder of gameui_<language>.txt per game (tools/games.py names); this script
+ # is copied into the apps, so it stays standalone.
+-RESOURCES = {'portal2': 'portal2/resource', 'hl2': 'hl2/resource'}
++RESOURCES = {'portal2': 'portal2/resource', 'hl2': 'hl2/resource', 'portal1': 'hl2/resource'}
+ 
+ 
+ def acf_candidates(game_root, appid=620):

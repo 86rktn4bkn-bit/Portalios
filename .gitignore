@@ -1,0 +1,12 @@
+# Nie Valve-Dateien oder daraus Erzeugtes einchecken (öffentliches Repo).
+inputs/
+inputs.7z*
+*.ipa
+*.7z
+out/
+upstream/
+mtld3d/
+ios-deps/
+*.vpk
+*.so
+*.dll
