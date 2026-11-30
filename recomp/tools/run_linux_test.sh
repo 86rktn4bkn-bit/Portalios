@@ -10,5 +10,5 @@ USER_DIR=${USER_DIR:-$PWD/build/portal1win/user}
 mkdir -p "$USER_DIR"
 export SDL_VIDEODRIVER=${SDL_VIDEODRIVER:-dummy} SDL_AUDIODRIVER=${SDL_AUDIODRIVER:-dummy}
 export P2_STEAM_API_DYLIB=$BIN SteamAppId=400 SteamGameId=400
-exec timeout ${TIMEOUT:-120} "$BIN" --images "$PWD/build/portal1win/prep" --game-dir "$GAME" --user-dir "$USER_DIR" \
+exec timeout -k 10 ${TIMEOUT:-120} "$BIN" --images "$PWD/build/portal1win/prep" --game-dir "$GAME" --user-dir "$USER_DIR" \
     -- -game portal -novid -console "$@"
