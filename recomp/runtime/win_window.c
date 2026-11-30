@@ -239,7 +239,31 @@ static int watch(void *user, SDL_Event *e) {
     return 1;
 }
 static int is_main_thread(void) { return main_thread && SDL_ThreadID() == main_thread; }
-static void pump(void) { if (is_main_thread()) SDL_PumpEvents(); }
+// Test (P2_WIN_TEST_TYPE="secondes:texte") : tape le texte au clavier une fois,
+// après ce délai depuis la création de la fenêtre ; « ` » ouvre la console,
+// « | » vaut Entrée. Vérifie le chemin SDL -> WM_KEYDOWN/WM_CHAR -> moteur.
+static void test_typing(void) {
+    static uint32_t start; static int done;
+    const char *spec = getenv("P2_WIN_TEST_TYPE");
+    if (done || !spec || !game_hwnd) return;
+    if (!start) start = now_ms();
+    if (now_ms() - start < (uint32_t)(atof(spec) * 1000)) return;
+    done = 1;
+    const char *text = strchr(spec, ':');
+    fprintf(stderr, "[win] test typing \"%s\"\n", text ? text + 1 : "");
+    for (const char *p = text ? text + 1 : ""; *p; ++p) {
+        SDL_Event e; SDL_zero(e);
+        SDL_Scancode code = *p == '`' ? SDL_SCANCODE_GRAVE : *p == '|' ? SDL_SCANCODE_RETURN : *p == ' ' ? SDL_SCANCODE_SPACE
+                          : (*p >= 'a' && *p <= 'z') ? (SDL_Scancode)(SDL_SCANCODE_A + (*p - 'a'))
+                          : (*p >= '1' && *p <= '9') ? (SDL_Scancode)(SDL_SCANCODE_1 + (*p - '1')) : *p == '0' ? SDL_SCANCODE_0 : SDL_SCANCODE_UNKNOWN;
+        e.type = SDL_KEYDOWN; e.key.state = SDL_PRESSED; e.key.keysym.scancode = code; e.key.keysym.sym = SDL_GetKeyFromScancode(code);
+        SDL_PushEvent(&e);
+        if (*p != '|' && *p != '`') { SDL_Event t; SDL_zero(t); t.type = SDL_TEXTINPUT; t.text.text[0] = *p; SDL_PushEvent(&t); }
+        e.type = SDL_KEYUP; e.key.state = SDL_RELEASED;
+        SDL_PushEvent(&e);
+    }
+}
+static void pump(void) { if (is_main_thread()) { SDL_PumpEvents(); test_typing(); } }
 
 // Pour MsgWaitForMultipleObjects (win_sync.c) : un message attend-il ?
 int win_messages_pending(void) {

@@ -13,7 +13,7 @@ static const rt_ios_game games[] = {
     // Le dossier « portal2-userdata » reste celui des installations existantes.
     // ICvar : IAppSystem à 8 entrées, puis AllocateDLLIdentifier, Register/
     // UnregisterConCommand, UnregisterConCommands, GetCommandLineValue.
-    {"portal2", "portal2", "portal2-userdata", "620", 1, RT_IOS_LAYOUT_PORTAL2, "VEngineCvar007", 13},
+    {"portal2", "portal2", "portal2-userdata", "620", 1, RT_IOS_LAYOUT_PORTAL2, "VEngineCvar007", 13, 0},
     // Tapes au dos coupées : elles ne donnent qu'un clic bref, alors que les
     // armes automatiques de HL2 se tirent en tenant le bouton, et un tir
     // involontaire coûte des munitions ou réveille les ennemis. P2_BACKTAP=1
@@ -23,12 +23,12 @@ static const rt_ios_game games[] = {
     // dans libvstdlib.so du dépôt 224 (table dont l'entrée 2 compare le nom à
     // « VEngineCvar004 », 5 incrémente un compteur, 10 et 11 parcourent la
     // liste des commandes par GetCommands, 16 et 17).
-    {"hl2", "hl2_complete", "hl2-userdata", "220", 0, RT_IOS_LAYOUT_HL2, "VEngineCvar004", 10},
+    {"hl2", "hl2_complete", "hl2-userdata", "220", 0, RT_IOS_LAYOUT_HL2, "VEngineCvar004", 10, 0},
     // Portal 1 : même Source 2013 que Half-Life 2 (ICvar VEngineCvar004, base 10).
     // La disposition tactile de Portal 2 convient : elle a les deux boutons de
     // portail, que le pistolet double de Portal 1 utilise aussi. Tapes au dos :
     // le tir du portail, comme Portal 2.
-    {"portal1", "portal", "portal-userdata", "400", 1, RT_IOS_LAYOUT_PORTAL2, "VEngineCvar004", 10},
+    {"portal1", "portal", "portal-userdata", "400", 1, RT_IOS_LAYOUT_PORTAL2, "VEngineCvar004", 10, 0},
     // Portal depuis les DLL Windows (Portalios, tools/winprep.py) : même jeu ;
     // game_state.c passe alors par vstdlib.dll/engine.dll en __thiscall.
     {"portal1win", "portal", "portal-userdata", "400", 1, RT_IOS_LAYOUT_PORTAL2, "VEngineCvar004", 10, 1},
