@@ -8,6 +8,11 @@
 // SHIMS: getpeername getsockopt shutdown inet_ntop inet_pton inet_ntoa
 // SHIMS: getaddrinfo freeaddrinfo getifaddrs freeifaddrs
 #include "posix.h"
+#ifdef __APPLE__
+#define RT_SOCKADDR_LEN(x) x
+#else
+#define RT_SOCKADDR_LEN(x)   // pas de champ *_len hors BSD (build Linux local)
+#endif
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -40,14 +45,14 @@ static int host_address(CPU *c, uint32_t address, uint32_t length, struct sockad
     case L_AF_INET: {
         if (length < 16) return 22;
         struct sockaddr_in *v4 = (struct sockaddr_in *)out;
-        v4->sin_len = sizeof(*v4); v4->sin_family = AF_INET;
+        RT_SOCKADDR_LEN(v4->sin_len = sizeof(*v4);) v4->sin_family = AF_INET;
         memcpy(&v4->sin_port, in + 2, 2); memcpy(&v4->sin_addr, in + 4, 4);
         *out_length = sizeof(*v4); return 0;
     }
     case L_AF_INET6: {
         if (length < 24) return 22;
         struct sockaddr_in6 *v6 = (struct sockaddr_in6 *)out;
-        v6->sin6_len = sizeof(*v6); v6->sin6_family = AF_INET6;
+        RT_SOCKADDR_LEN(v6->sin6_len = sizeof(*v6);) v6->sin6_family = AF_INET6;
         memcpy(&v6->sin6_port, in + 2, 2); memcpy(&v6->sin6_flowinfo, in + 4, 4);
         memcpy(&v6->sin6_addr, in + 8, 16);
         if (length >= 28) memcpy(&v6->sin6_scope_id, in + 24, 4);
@@ -66,11 +71,11 @@ static int host_address(CPU *c, uint32_t address, uint32_t length, struct sockad
         used = strlen(host_path);
         if (used >= sizeof(un->sun_path)) return 36;
         un->sun_family = AF_UNIX; memcpy(un->sun_path, host_path, used);
-        un->sun_len = (uint8_t)(offsetof(struct sockaddr_un, sun_path) + used + 1);
-        *out_length = un->sun_len; return 0;
+        *out_length = (socklen_t)(offsetof(struct sockaddr_un, sun_path) + used + 1);
+        RT_SOCKADDR_LEN(un->sun_len = (uint8_t)*out_length;) return 0;
     }
     case L_AF_UNSPEC:
-        out->ss_len = 2; out->ss_family = AF_UNSPEC; *out_length = 2; return 0;
+        RT_SOCKADDR_LEN(out->ss_len = 2;) out->ss_family = AF_UNSPEC; *out_length = 2; return 0;
     default: return 97; // EAFNOSUPPORT
     }
 }
@@ -383,12 +388,17 @@ static uint32_t linux_interface_flags(unsigned flags) {
 static uint32_t interface_address(CPU *c, const struct sockaddr *in, int family, uint32_t at) {
     if (!in) return 0;
     struct sockaddr_storage address = {0};
+#ifdef __APPLE__
     size_t length = in->sa_len ? in->sa_len : (family == AF_INET ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6));
+#else
+    size_t length = family == AF_INET ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6);
+#endif
     if (length > sizeof(address)) length = sizeof(address);
     memcpy(&address, in, length);
     address.ss_family = (sa_family_t)family;
-    address.ss_len = family == AF_INET ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6);
-    uint8_t bytes[128]; uint32_t size = linux_address(c, &address, address.ss_len, bytes);
+    socklen_t address_length = family == AF_INET ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6);
+    RT_SOCKADDR_LEN(address.ss_len = (uint8_t)address_length;)
+    uint8_t bytes[128]; uint32_t size = linux_address(c, &address, address_length, bytes);
     memcpy(GPTR(at), bytes, size);
     return at;
 }

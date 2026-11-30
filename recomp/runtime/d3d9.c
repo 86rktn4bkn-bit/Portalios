@@ -888,12 +888,18 @@ static void stub(CPU *c, const D3d9Method *m) {
 }
 
 // ---------------------------------------------------------------- aiguillage
+// Jeu Windows (runtime/win_loader.c) : méthodes COM __stdcall, l'appelé dépile this
+// et ses arguments (tailles : tools/gen_d3d9_arg_bytes.py).
+extern int rt_win_mode;
+extern const uint16_t rt_d3d9_method_arg_bytes[];
+static void msvc_pop(CPU *c, uint32_t bytes) { uint32_t ret = R32(c->esp); c->esp += bytes; W32(c->esp, ret); }
 static int d3d9_call(CPU *c, const char *name, void *data) {
     (void)name;
     const D3d9Method *m = data;
     void *self = self_of(c, m);
     if (__builtin_expect(m->kind == D3D9_STUB, 0)) stub(c, m);
     else m->thunk(c, self, c->esp + 8);
+    if (rt_win_mode) msvc_pop(c, 4u + rt_d3d9_method_arg_bytes[m - rt_d3d9_methods]);
     return 1;
 }
 
@@ -1119,7 +1125,18 @@ static const D3d9Method *find_method(const char *name) {
     return bsearch(name, rt_d3d9_methods, rt_d3d9_method_count, sizeof(*rt_d3d9_methods), compare_method);
 }
 
+static int d3d9_create(CPU *c, const char *name);
 static int d3d9_shim(CPU *c, const char *name) {
+    int create9 = !strcmp(name, "Direct3DCreate9"), create9ex = !strcmp(name, "Direct3DCreate9Ex");
+    if (create9 || create9ex) {
+        d3d9_create(c, name);
+        if (rt_win_mode) msvc_pop(c, create9ex ? 8u : 4u);   // WINAPI sous Windows
+        return 1;
+    }
+    const D3d9Method *m = find_method(name);
+    return m ? handler_of(m)(c, name, (void *)m) : 0;
+}
+static int d3d9_create(CPU *c, const char *name) {
     if (!strcmp(name, "Direct3DCreate9")) {
         uint32_t sdk = R32(c->esp + 4);
         if (!load_library()) {
@@ -1154,8 +1171,7 @@ static int d3d9_shim(CPU *c, const char *name) {
         c->eax = (uint32_t)hr;
         return 1;
     }
-    const D3d9Method *m = find_method(name);
-    return m ? handler_of(m)(c, name, (void *)m) : 0;
+    return 0;
 }
 static int d3d9_resolve(const char *name, RtShimRoute *route) {
     const D3d9Method *m = find_method(name);

@@ -49,6 +49,10 @@ static char path_buffer[PATH_MAX];
 static _Thread_local char message[512];
 
 static uint32_t arg(CPU *c, unsigned i) { return R32(c->esp + 4 + 4 * i); }
+// Jeu Windows (runtime/win_loader.c) : conventions MSVC pour les interfaces.
+extern int rt_win_mode;
+extern const uint16_t steam_method_arg_bytes[];
+uint32_t rt_invoke_thiscall(CPU *c, uint32_t address, uint32_t self, const uint32_t *args, size_t count);
 static __attribute__((noreturn)) void fail(CPU *c, const char *format, const char *a, const char *b) {
     snprintf(message, sizeof(message), format, a, b);
     rt_trap(c, c->eip, message);
@@ -499,6 +503,21 @@ static int method_shim(CPU *c, const char *name) {
         snprintf(message, sizeof(message), "Steam: %s (vtable slot %u) is not bridged: %s", name, m->slot, m->why);
         rt_trap(c, c->eip, message);
     }
+    if (rt_win_mode) {
+        // Jeu Windows (MSVC) : thiscall, this dans ECX, [esp+4] = pointeur de retour caché
+        // éventuel puis les arguments ; l'appelé dépile tout (ret n).
+        uint32_t ret = R32(c->esp), args = c->esp + 4, hidden = 0;
+        if (m->sret) { hidden = R32(args); args += 4; }
+        uint32_t object = c->ecx;
+        void *host = object && R32(object) == table ? steam_proxy_host(object) : NULL;
+        if (!host) fail(c, "Steam: %s called on an object that is not a %s proxy", name, interface_version((size_t)iface));
+        uint16_t bytes = steam_method_arg_bytes[m - steam_methods];
+        m->fn(c, host, args, hidden);
+        if (m->sret) c->eax = hidden;
+        c->esp += (uint32_t)bytes + (m->sret ? 4u : 0u);
+        W32(c->esp, ret);
+        return 1;
+    }
     uint32_t sret = 0, self = c->esp + 4;
     if (m->sret) { sret = R32(self); self += 4; }
     uint32_t object = R32(self);
@@ -615,8 +634,33 @@ int steam_callback_guest_size(int32_t id, int32_t host_size) {
 }
 
 // Appelle Run sur l'objet invité après avoir vérifié GetCallbackSizeBytes.
+// Jeu Windows : méthodes thiscall, et MSVC range les surcharges de Run à l'envers
+// (vtable : Run(param, bIOFailure, hCall), Run(param), GetCallbackSizeBytes).
+static void deliver_msvc(CPU *c, uint32_t object, int32_t id, const void *data, int32_t size,
+                         int result, int failed, uint64_t call) {
+    uint32_t vtable = R32(object);
+    int32_t expected = (int32_t)rt_invoke_thiscall(c, R32(vtable + 8), object, NULL, 0);
+    if (expected != size && expected == steam_callback_guest_size(id, size)) size = expected;
+    if (expected != size) {
+        snprintf(message, sizeof(message), "Steam: callback %d is %d bytes on the host but the guest object expects %d",
+                 id, size, expected);
+        rt_trap(c, c->eip, message);
+    }
+    uint32_t buffer = rt_alloc(size > 0 ? (uint32_t)size : 1);
+    if (!buffer) rt_trap(c, c->eip, "Steam: callback buffer allocation failed");
+    if (size > 0) memcpy(GPTR(buffer), data, (size_t)size);
+    if (result) {
+        uint32_t args[] = {buffer, failed ? 1u : 0u, (uint32_t)call, (uint32_t)(call >> 32)};
+        rt_invoke_thiscall(c, R32(vtable), object, args, 4);
+    } else {
+        uint32_t args[] = {buffer};
+        rt_invoke_thiscall(c, R32(vtable + 4), object, args, 1);
+    }
+    rt_free(buffer);
+}
 static void deliver(CPU *c, uint32_t object, int32_t id, const void *data, int32_t size,
                     int result, int failed, uint64_t call) {
+    if (rt_win_mode) { deliver_msvc(c, object, id, data, size, result, failed, call); return; }
     uint32_t vtable = R32(object);
     int32_t expected = (int32_t)rt_invoke(c, R32(vtable + 8), &object, 1);
     if (expected != size && expected == steam_callback_guest_size(id, size)) size = expected;

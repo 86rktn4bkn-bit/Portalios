@@ -1,4 +1,5 @@
 #include "modules.h"
+#include "win32.h"
 #include "game_data.h"
 #include <pthread.h>
 #include <stdio.h>
@@ -60,6 +61,27 @@ int main(int argc, char **argv) {
         else break;
     }
     if ((!images && !check_data) || !game) { fprintf(stderr, "usage: %s [--check-game-data | --images /absolute/prep] --game-dir /path/to/game -- [game arguments]\n", argv[0]); return 2; }
+    if (win_program_is_pe(program_name)) {
+        // Portalios : jeu Windows (DLL PE préparées par tools/winprep.py), entrée par
+        // LauncherMain de launcher.dll ; les fichiers passent par runtime/win_file.c.
+        if (!images) { fputs("--images is required\n", stderr); return 2; }
+        win_paths_init(game, user);
+        if (rt_init() || rt_load_images(images) || rt_map(0x70000000, 0x800000)) {
+            fputs("native runtime initialization failed\n", stderr); return 2;
+        }
+        if (chdir(game)) { perror(game); rt_destroy(); return 2; }
+        CPU cpu; rt_cpu_reset(&cpu); cpu.esp = 0x70800000;
+        // shaderapidx9.dll n'est pas préparé : Direct3D 9 passe par shaderapivk (pont D3D9).
+        int noshader = 0, vulkan = 0;
+        for (int i = first; i < argc; ++i) { noshader |= !strcmp(argv[i], "-noshaderapi"); vulkan |= !strcmp(argv[i], "-vulkan"); }
+        char *arguments[256]; int count = 0;
+        for (int i = first; i < argc && count < 254; ++i) arguments[count++] = argv[i];
+        if (!noshader && !vulkan) arguments[count++] = "-vulkan";
+        rt_guest_enter();
+        int result = rt_win_main(&cpu, program_name, count, arguments);
+        rt_destroy();
+        return result;
+    }
     int map_tool = !strcmp(program_name, "vbsp_linux") || !strcmp(program_name, "vvis_dll.so") || !strcmp(program_name, "vrad_dll.so");
     rt_paths_set_program(program_name);
     if (linux && user && rt_paths_init(game, linux, user)) { perror("game paths"); return 2; }

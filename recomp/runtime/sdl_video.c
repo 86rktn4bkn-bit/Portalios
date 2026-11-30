@@ -288,7 +288,7 @@ static int hidden_windows(void) { return RT_ENV_FLAG("P2_HIDDEN_WINDOWS"); }
 static int display_scale_value, display_scale_forced, window_scale_value = 1;
 
 static int retina_enabled(void) {
-#if TARGET_OS_IPHONE
+#if TARGET_OS_IPHONE || !defined(__APPLE__)
     return 0;   // iOS : échelle de rendu gérée par ios/sdl_ios.m
 #else
     const char *e = getenv("P2_RETINA");   // actif par défaut : seul « 0 » désactive (pas RT_ENV_FLAG)
@@ -416,7 +416,7 @@ static void set_backing(SDL_Window *window, int scale) {
     fprintf(stderr, "[sdl] Retina: window scale %d\n", scale);
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);
-#if TARGET_OS_IPHONE
+#if TARGET_OS_IPHONE || !defined(__APPLE__)
     (void)window;
 #else
     if (display_scale_forced || !SDL_GetWindowWMInfo(window, &info) || info.subsystem != SDL_SYSWM_COCOA) return;
@@ -451,7 +451,7 @@ static void log_geometry(SDL_Window *window, const char *why) {
     SDL_GetDisplayBounds(0, &bounds);
     SDL_GetDisplayUsableBounds(0, &usable);
     double inset[4] = {0};
-#if !TARGET_OS_IPHONE   // iOS : pas de fenêtre Cocoa (zone sûre gérée par ios/sdl_ios.m)
+#if !TARGET_OS_IPHONE && defined(__APPLE__)   // iOS : pas de fenêtre Cocoa (zone sûre gérée par ios/sdl_ios.m)
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);
     if (!display_scale_forced && SDL_GetWindowWMInfo(window, &info) && info.subsystem == SDL_SYSWM_COCOA) {
@@ -671,9 +671,19 @@ static int sdl_video(CPU *c, const char *name) {
         // Cocoa), échec explicite plutôt qu'une structure inventée.
         SDL_Window *w = WINDOW(0); uint32_t info = rt_arg32(c, 1);
         (void)w;
+        extern int rt_win_mode;
+        if (rt_win_mode && info) {
+            // Jeu Windows : « HWND » = la poignée invitée de la fenêtre SDL, que le pont
+            // Direct3D 9 (d3d9_hwnd) reconnaît comme fenêtre de l'appareil.
+            rt_write_span(c, info, 20);
+            W32(info + 4, SDL_SYSWM_WINDOWS);
+            W32(info + 8, rt_arg32(c, 0)); W32(info + 12, 0x01010010u); W32(info + 16, 0x00400000u);   // window, hdc, hinstance
+            r = SDL_TRUE;
+        } else {
         if (info) { rt_write_span(c, info, 8); W32(info + 4, SDL_SYSWM_UNKNOWN); }   // SDL_version (3 octets), subsystem
         SDL_SetError("SDL bridge: no X11 window system information on macOS");
         r = SDL_FALSE;
+        }
     }
     else if (!strcmp(n, "free")) {
         uint32_t address = rt_arg32(c, 0);

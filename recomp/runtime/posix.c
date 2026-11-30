@@ -249,6 +249,11 @@ static uint32_t linux_mount_flags(uint32_t flags) {
     if (flags & MNT_NOATIME) result |= 1024;
     return result;
 }
+#ifdef __APPLE__
+#define RT_FSID(s, i) ((s)->f_fsid.val[i])
+#else
+#define RT_FSID(s, i) ((s)->f_fsid.__val[i])   // build Linux local
+#endif
 // Disposition glibc i386 : bits/statfs.h et bits/statvfs.h.
 static int write_statfs(CPU *c, uint32_t address, const struct statfs *s, int vfs, int wide) {
     uint64_t counts[] = {s->f_blocks, s->f_bfree, s->f_bavail, s->f_files, s->f_ffree, s->f_ffree};
@@ -257,15 +262,19 @@ static int write_statfs(CPU *c, uint32_t address, const struct statfs *s, int vf
     memset(rt_write_span(c, address, size), 0, size);
     uint32_t bsize = s->f_bsize;
     if (vfs) { W32(at, bsize); W32(at + 4, bsize); at += 8; }
+    #ifdef __APPLE__
     else { W32(at, linux_fs_magic(s->f_fstypename)); W32(at + 4, bsize); at += 8; }
+#else
+    else { W32(at, (uint32_t)s->f_type); W32(at + 4, bsize); at += 8; }   // build Linux local
+#endif
     for (unsigned i = 0; i < (vfs ? 6u : 5u); ++i) {
         if (wide) { W64(at, counts[i]); at += 8; } else { W32(at, (uint32_t)counts[i]); at += 4; }
     }
     if (vfs) {
-        W32(at, (uint32_t)s->f_fsid.val[0]); W32(at + 4, 0);
+        W32(at, (uint32_t)RT_FSID(s, 0)); W32(at + 4, 0);
         W32(at + 8, linux_mount_flags(s->f_flags)); W32(at + 12, 255);
     } else {
-        W32(at, (uint32_t)s->f_fsid.val[0]); W32(at + 4, (uint32_t)s->f_fsid.val[1]);
+        W32(at, (uint32_t)RT_FSID(s, 0)); W32(at + 4, (uint32_t)RT_FSID(s, 1));
         W32(at + 8, 255); W32(at + 12, bsize); W32(at + 16, linux_mount_flags(s->f_flags) | 0x20); // ST_VALID
     }
     return 0;
