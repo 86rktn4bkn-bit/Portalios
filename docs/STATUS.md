@@ -83,6 +83,17 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
 - Eingaben für CI: verschlüsseltes `inputs.7z` im verwaisten Zweig **`inputs`** (diese
   Sitzung darf keine Releases anlegen); `fetch_inputs.sh` nimmt Release oder Zweig.
 
+- 30.11.2026 spät: **testchmb_a_00 läuft lokal** (Server-Entitäten denken, Map geladen) mit
+  dem echten Renderpfad shaderapivk → D3D9-Brücke → `runtime/linux/null_d3d9.c`
+  (`P2_NULL_D3D9=1`, nur Linux-Test). Neu: `runtime/win_window.c` – die Windows-Engine
+  erzeugt ihr Fenster selbst (CreateWindowExW „Valve001“) und liest Eingaben als
+  WM_*-Nachrichten; das Spielfenster ist jetzt ein echtes SDL-Fenster (Metal auf iOS),
+  SDL-Ereignisse (auch Touch-Steuerung) werden per Event-Watch zu Nachrichten.
+  Pfad-Fix: `GetFullPathName("C:.")` = aktuelles Verzeichnis (vorher war „mod“ = Wurzel).
+  `bin/dxsupport.cfg` usw. kommen aus `prep/bin` (bin_data), da Besitzer `bin/` nicht kopiert.
+  Lokaler Test: `P2_NULL_D3D9=1 TIMEOUT=400 tools/run_linux_test.sh /mnt/user-data/uploads/Portal
+  -condebug +map testchmb_a_00` → `portal/console.log`.
+
 ## Offen / nächste Schritte (Windows-Weg)
 
 1. Lokale Läufe weiter bis Hauptmenü (headless), dann Map `testchmb_a_00`.
