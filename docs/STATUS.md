@@ -2,6 +2,19 @@
 
 Hier zuerst lesen, um weiterzumachen.
 
+## Aktueller Weg (Besitzer, 30.11.2026): Windows-Version
+
+Besitzer will die **Windows-DLLs** verwenden statt des Linux-Depots. Plan, Aufbau und
+Messwerte: `docs/WINDOWS-WEG.md`. Der Recompiler-Code liegt jetzt in `recomp/`
+(Kopie von source-recomp, GPL-3.0, Herkunft in `recomp/UPSTREAM.md`).
+Spielprofil: `portal1win`. Der Linux-Weg (`portal1`) bleibt als Alternative.
+
+Lokales Arbeiten (diese Sitzung): Windows-DLLs aus `<Spielordner>`
+nach `/mnt/user-data/uploads/Portal` holen (device_stage_files), dann
+`recomp/config/local.json` = `{"game": "portal1win", "games": {"portal1win":
+{"game_root": "/mnt/user-data/uploads/Portal"}}}`, `python3 tools/gameprep.py`,
+Generierung mit `build_game.generate(..., whole_game=True, objdump='llvm-objdump')`.
+
 ## Ziel
 
 Portal 1 (Steam-App 400) nativ auf eigene iPhone SE 2020, gebaut ohne Mac per
@@ -36,9 +49,23 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
 
 ## Erledigt
 
-- 30.11.2026: Workflow, Skripte, Patch, README angelegt.
+- 30.11.2026: Workflow, Skripte, Patch, README angelegt. Werkzeugkette auf GitHub
+  (macos-15-intel) läuft: SDL2/FreeType/gl4es, Patch-Prüfung, libd3d9metal.
+  macos-26 (arm64) bekam keinen Runner zugeteilt.
+- 30.11.2026: Secret `PORTAL_KEY` von Besitzer gesetzt.
+- 30.11.2026 Windows-Weg: `winprep.py`, Recompiler-Erweiterungen, ganzes Spiel
+  übersetzt (115.855 Funktionen, 66 offen, keine wichtige).
 
-## Offen / nächste Schritte
+## Offen / nächste Schritte (Windows-Weg)
+
+1. Laufzeit auf Linux x86_64 bauen (Apple-Teile abschirmen), um hier zu testen.
+2. `win_teb.c`, `win_loader.c`, `main.c`-Start über LauncherMain.
+3. kernel32-Kern, dann die übrigen DLLs; Ziel: tier0/vstdlib-DllMain laufen durch,
+   dann Engine-Start bis zum Fenster.
+4. mtld3d: CPU-Entpackung DXT1/3/5 für A13.
+5. CI auf `portal1win` umstellen.
+
+## Offen (Linux-Weg, falls Besitzer doch `download_depot 400 404` macht)
 
 1. Besitzer: `download_depot 400 404` in der Steam-Konsole (Konto, dem Portal gehört).
 2. Depot 404 + `portal/resource/game.icns` + `hl2/resource/gameui_*.txt` mit
