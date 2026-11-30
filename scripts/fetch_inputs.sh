@@ -8,10 +8,21 @@
 set -euo pipefail
 cd "$GITHUB_WORKSPACE"
 ready=false
+# Quelle: Release "inputs", sonst Zweig "inputs" (verwaister Zweig nur mit
+# inputs.7z, für Sitzungen ohne Recht, Releases anzulegen).
+fetched=false
+if [ -n "${PORTAL_KEY:-}" ]; then
+  if gh release download inputs --pattern 'inputs.7z*' --dir enc --clobber 2>/dev/null; then
+    fetched=true
+  elif git fetch -q --depth 1 origin inputs 2>/dev/null; then
+    mkdir -p enc
+    git show FETCH_HEAD:inputs.7z > enc/inputs.7z && fetched=true
+  fi
+fi
 if [ -z "${PORTAL_KEY:-}" ]; then
   echo "::warning::Secret PORTAL_KEY fehlt: nur die Werkzeugkette wurde gebaut (siehe README, Schritt 2)."
-elif ! gh release download inputs --pattern 'inputs.7z*' --dir enc --clobber 2>/dev/null; then
-  echo "::warning::Release 'inputs' mit inputs.7z fehlt: nur die Werkzeugkette wurde gebaut."
+elif [ "$fetched" != true ]; then
+  echo "::warning::inputs.7z fehlt (Release oder Zweig 'inputs'): nur die Werkzeugkette wurde gebaut."
 else
   first=$(ls enc/inputs.7z enc/inputs.7z.001 2>/dev/null | head -1)
   7zz x -y -bso0 -bsp0 -p"$PORTAL_KEY" -o"$GITHUB_WORKSPACE" "$first"
