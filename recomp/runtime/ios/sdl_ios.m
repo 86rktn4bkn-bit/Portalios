@@ -131,6 +131,14 @@ void rt_ios_warp_mouse_in_window(SDL_Window *window, int x, int y) {
     SDL_WarpMouseInWindow(window, down_by(x, rx), down_by(y, ry));
 }
 
+// Build Windows (portal1win, runtime/win_window.c) : les mêmes crochets par image
+// que rt_ios_poll_event, appelés depuis PeekMessage (la file SDL reste à inputsystem).
+void rt_ios_frame_hooks(void) {
+    rt_ios_pause_while_inactive();
+    rt_ios_scene_resync(game_window);
+    rt_ios_game_state_poll();
+}
+
 // Positions absolues et tailles de fenêtre en pixels ; les déplacements
 // relatifs (visée) gardent leur échelle, pour ne pas tripler la sensibilité.
 int rt_ios_poll_event(SDL_Event *event) {

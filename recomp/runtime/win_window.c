@@ -8,6 +8,9 @@
 // commandes tactiles iOS, poussés par SDL_PushEvent) sont observés par
 // SDL_AddEventWatch et deviennent des messages WM_* dans une file ; la file SDL
 // reste intacte pour SDL_PollEvent d'inputsystem (manettes).
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include "win32.h"
 #include "sdl_common.h"
 #include <SDL2/SDL.h>
@@ -263,7 +266,17 @@ static void test_typing(void) {
         SDL_PushEvent(&e);
     }
 }
-static void pump(void) { if (is_main_thread()) { SDL_PumpEvents(); test_typing(); } }
+#if TARGET_OS_IPHONE
+void rt_ios_frame_hooks(void);   // runtime/ios/sdl_ios.m : arrière-plan, scène, état du jeu
+#endif
+static void pump(void) {
+    if (!is_main_thread()) return;
+#if TARGET_OS_IPHONE
+    rt_ios_frame_hooks();
+#endif
+    SDL_PumpEvents();
+    test_typing();
+}
 
 // Pour MsgWaitForMultipleObjects (win_sync.c) : un message attend-il ?
 int win_messages_pending(void) {
