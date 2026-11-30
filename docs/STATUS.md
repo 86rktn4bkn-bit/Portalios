@@ -55,13 +55,20 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
 - 30.11.2026: Secret `PORTAL_KEY` von Besitzer gesetzt.
 - 30.11.2026 Windows-Weg: `winprep.py`, Recompiler-Erweiterungen, ganzes Spiel
   übersetzt (115.855 Funktionen, 66 offen, keine wichtige).
+- 30.11.2026 Windows-Schicht geschrieben: `runtime/win_teb.c` (TEB/PEB, TLS, stdcall-
+  und thiscall-Aufrufe), `win_loader.c` (DllMain-Reihenfolge, LoadLibrary/GetProcAddress,
+  LauncherMain), `win_sync.c` (Objekte, Threads, Warten, kritische Abschnitte),
+  `win_file.c` (Pfade C:\Portal → Spielordner, virtuelle bin\*.dll), `win_kernel32.c`,
+  `win_misc.c` (user32/gdi32/Registry/winmm/Winsock meist neutral). Steam- und D3D9-Brücke
+  kennen MSVC-Konventionen (`steam_arg_bytes.c`, `d3d9_arg_bytes.c`, generiert).
+- Lokaler Linux-Testbuild: `recomp/tools/build_linux_test.sh` (alles -O0, ~45 min auf
+  2 Kernen), Start: `recomp/tools/run_linux_test.sh /mnt/user-data/uploads/Portal -noshaderapi`.
 
 ## Offen / nächste Schritte (Windows-Weg)
 
-1. Laufzeit auf Linux x86_64 bauen (Apple-Teile abschirmen), um hier zu testen.
-2. `win_teb.c`, `win_loader.c`, `main.c`-Start über LauncherMain.
-3. kernel32-Kern, dann die übrigen DLLs; Ziel: tier0/vstdlib-DllMain laufen durch,
-   dann Engine-Start bis zum Fenster.
+1. Erster lokaler Lauf: tier0/vstdlib/launcher-DllMain, dann LauncherMain bis Engine-Start.
+2. Fehlende Windows-Funktionen nach Bedarf ergänzen (Abbruch nennt den Namen).
+3. Ton: winmm waveOut auf SDL-Audio (jetzt: „no device", Spiel ohne Ton).
 4. mtld3d: CPU-Entpackung DXT1/3/5 für A13.
 5. CI auf `portal1win` umstellen.
 
