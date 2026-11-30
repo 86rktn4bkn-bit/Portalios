@@ -10,6 +10,7 @@
 #pragma once
 #include "rt.h"
 #include "modules.h"
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
