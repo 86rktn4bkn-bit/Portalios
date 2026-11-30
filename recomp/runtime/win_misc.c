@@ -211,11 +211,6 @@ static void m_timeGetTime(CPU *c) {
     RET((uint32_t)((now.tv_sec - start_time.tv_sec) * 1000 + (now.tv_nsec - start_time.tv_nsec) / 1000000));
 }
 static void m_nodriver(CPU *c) { RET(6); }   // MMSYSERR_NODRIVER
-static void m_waveOutOpen(CPU *c) {
-    // Sortie WaveOut : pas encore branchée (le moteur continue sans son).
-    fprintf(stderr, "[win] waveOutOpen: no device yet\n");
-    RET(6);
-}
 
 // ---- Winsock : aucune pile réseau (jeu solo en boucle locale) --------------------
 #define WSAENETDOWN 10050u
@@ -334,10 +329,7 @@ static const WinApi misc_apis[] = {
     {"winmm!waveInOpen", m_nodriver, 6}, {"winmm!waveInClose", u_zero, 1}, {"winmm!waveInStart", m_nodriver, 1},
     {"winmm!waveInReset", u_zero, 1}, {"winmm!waveInAddBuffer", m_nodriver, 3}, {"winmm!waveInPrepareHeader", m_nodriver, 3},
     {"winmm!waveInUnprepareHeader", u_zero, 3},
-    {"winmm!waveOutOpen", m_waveOutOpen, 6}, {"winmm!waveOutClose", u_zero, 1}, {"winmm!waveOutReset", u_zero, 1},
-    {"winmm!waveOutPrepareHeader", m_nodriver, 3}, {"winmm!waveOutUnprepareHeader", u_zero, 3},
-    {"winmm!waveOutWrite", m_nodriver, 3}, {"winmm!waveOutGetPosition", m_nodriver, 3},
-    {"winmm!waveOutGetDevCapsA", m_nodriver, 3}, {"winmm!waveOutGetID", m_nodriver, 2},
+    // waveOut* : runtime/win_audio.c (SDL audio).
     // Winsock (wsock32 et ws2_32 : mêmes fonctions)
     {"wsock32!WSAStartup", w_WSAStartup, 2}, {"wsock32!WSACleanup", u_zero, 0},
     {"wsock32!WSAGetLastError", w_WSAGetLastError, 0}, {"ws2_32!WSAGetLastError", w_WSAGetLastError, 0},
