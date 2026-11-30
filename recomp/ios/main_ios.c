@@ -9,6 +9,7 @@
 // <jeu>-userdata (portal2-userdata, hl2-userdata), prep, game et linux de
 // Documents (s'ils existent). Le jeu vient de l'Info.plist (runtime/ios/game_ios.c).
 #include <SDL_main.h>
+#include <SDL_messagebox.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <limits.h>
 #include <mach-o/dyld.h>
@@ -148,7 +149,29 @@ int main(int argc, char **argv) {
             snprintf(path, sizeof(path), "%s/%s", documents, defaults[d].folder ? defaults[d].folder : game->userdata);
             if (present) continue;
             if (defaults[d].create) mkdir(path, 0755);
-            else if (stat(path, &st) || !S_ISDIR(st.st_mode)) continue;
+            else if (stat(path, &st) || !S_ISDIR(st.st_mode)) {
+                // Portalios: prep and linux can ship inside the app bundle (IPA built
+                // on CI, installed with Sideloadly); the game data can sit straight in
+                // Documents (portal/, hl2/, platform/) instead of Documents/game.
+                char gameinfo[PATH_MAX];
+                snprintf(gameinfo, sizeof(gameinfo), "%s/%s/gameinfo.txt", documents, game->mod);
+                if (!strcmp(defaults[d].folder, "game") && !stat(gameinfo, &st))
+                    snprintf(path, sizeof(path), "%s", documents);
+                else
+                    snprintf(path, sizeof(path), "%s/%s", bundle, defaults[d].folder);
+                if (stat(path, &st) || !S_ISDIR(st.st_mode)) {
+                    if (!strcmp(defaults[d].folder, "game")) {
+                        fprintf(stderr, "[ios] données du jeu absentes : %s/game\n", documents);
+                        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Game data missing",
+                            "Copy the folders portal, hl2 and platform from your PC copy of the game "
+                            "into this app's Documents (Apple Devices app on Windows > Files > Portal), "
+                            "either directly or inside a folder named game. Then start the app again.", NULL);
+                        return 3;
+                    }
+                    continue;
+                }
+                fprintf(stderr, "[ios] %s : %s\n", defaults[d].option, path);
+            }
             memmove(arguments + 3, arguments + 1, (size_t)(count - 1) * sizeof(*arguments));
             arguments[1] = strdup(defaults[d].option); arguments[2] = strdup(path);
             count += 2;

@@ -16,11 +16,18 @@ else
   first=$(ls enc/inputs.7z enc/inputs.7z.001 2>/dev/null | head -1)
   7zz x -y -bso0 -bsp0 -p"$PORTAL_KEY" -o"$GITHUB_WORKSPACE" "$first"
   rm -rf enc
-  if [ ! -f inputs/depot_404/hl2_linux ] || [ ! -f inputs/depot_404/bin/shaderapivk.so ]; then
-    echo "::error::inputs/depot_404 ist unvollständig oder der alte Build von 2013 (hl2_linux / bin/shaderapivk.so fehlen)."
+  if [ -f inputs/game/bin/engine.dll ]; then
+    # Windows-Weg (Spielprofil portal1win, docs/WINDOWS-WEG.md).
+    echo "Windows-DLLs: $(find inputs/game -name '*.dll' | wc -l | tr -d ' ') Dateien"
+    echo "profile=portal1win" >> "$GITHUB_OUTPUT"
+    ready=true
+  elif [ -f inputs/depot_404/hl2_linux ] && [ -f inputs/depot_404/bin/shaderapivk.so ]; then
+    echo "Depot 404: $(find inputs/depot_404 -type f | wc -l | tr -d ' ') Dateien, $(du -sh inputs/depot_404 | cut -f1)"
+    echo "profile=portal1" >> "$GITHUB_OUTPUT"
+    ready=true
+  else
+    echo "::error::inputs.7z enthält weder inputs/game/bin/engine.dll (Windows) noch ein aktuelles inputs/depot_404 (Linux)."
     exit 1
   fi
-  echo "Depot 404: $(find inputs/depot_404 -type f | wc -l | tr -d ' ') Dateien, $(du -sh inputs/depot_404 | cut -f1)"
-  ready=true
 fi
 echo "ready=$ready" >> "$GITHUB_OUTPUT"

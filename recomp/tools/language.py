@@ -83,7 +83,7 @@ def system_language():
 
 # Folder of gameui_<language>.txt per game (tools/games.py names); this script
 # is copied into the apps, so it stays standalone.
-RESOURCES = {'portal2': 'portal2/resource', 'hl2': 'hl2/resource'}
+RESOURCES = {'portal2': 'portal2/resource', 'hl2': 'hl2/resource', 'portal1': 'hl2/resource', 'portal1win': 'hl2/resource'}
 
 
 def acf_candidates(game_root, appid=620):

@@ -142,8 +142,23 @@ def main():
     settings_for_game(app / 'Settings.bundle/Root.plist', game['name'])
     app_icon(app, config, game['icon'])
     (app / 'launch.args').write_text(''.join(f'{word}\n' for word in launch_args(game, config)))
+    if os.environ.get('P2_IOS_EMBED_DATA') == '1':
+        # Portalios: prep and the Linux depot travel inside the app, so the player
+        # only copies the game data (portal, hl2, platform) to Documents
+        # (ios/main_ios.c falls back to these folders of the bundle).
+        embedded = [('prep', build_dir / 'prep')]
+        if config.get('linux_root'):   # jeu Windows (portal1win) : pas de dépôt Linux
+            embedded.append(('linux', Path(config['linux_root'])))
+        for name, source in embedded:
+            shutil.rmtree(app / name, ignore_errors=True)
+            shutil.copytree(source, app / name, ignore_dangling_symlinks=True)
+            print(f'{app / name} : copié depuis {source}')
     if args.target == 'sim':
         subprocess.run(['codesign', '-s', '-', '-f', str(app)], check=True)
+    elif os.environ.get('P2_IOS_UNSIGNED') == '1':
+        # Portalios: ad hoc signature only; Sideloadly signs again with the player's Apple ID.
+        subprocess.run(['codesign', '-f', '-s', '-', '--entitlements', str(ROOT / 'ios/unsigned.entitlements'),
+                        '--generate-entitlement-der', str(app)], check=True)
     else:
         subprocess.run([sys.executable, str(ROOT / 'ios/signing/sign.py'), str(app)], check=True)
     size = (app / game['ios_executable']).stat().st_size
