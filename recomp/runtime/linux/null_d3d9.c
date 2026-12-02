@@ -270,7 +270,30 @@ static long lock_rect(Obj *s, uint8_t *locked) {
     *(int32_t *)locked = (int32_t)s->pitch; *(void **)(locked + 8) = s->bits; return 0;
 }
 static long t_lock(Obj *self, W level, uint8_t *locked, W rect, W flags) { (void)rect; (void)flags; return level < self->levels ? lock_rect(self->sub[level], locked) : 0x8876086cL; }
-static long t_unlock(Obj *self, W level) { (void)self; (void)level; return 0; }
+// P2_NULL_D3D9_DUMP=dossier : niveau 0 des textures d'au moins 128x128 écrit à chaque
+// UnlockRect (<objet>_<l>x<h>_<format>.raw, dernier contenu), pour examiner sur
+// Linux ce que le moteur envoie au GPU (lightmaps, textures décompressées).
+static void dump_level(Obj *s) {
+    static const char *dir; static int checked;
+    if (!checked) { dir = getenv("P2_NULL_D3D9_DUMP"); checked = 1; }
+    if (!dir || !s || !s->bits || s->width < 128 || s->height < 128) return;
+    char path[512];
+    snprintf(path, sizeof(path), "%s/%p_%ux%u_%u.raw", dir, (void *)s, s->width, s->height, s->format);
+    FILE *f = fopen(path, "wb");
+    if (f) { fwrite(s->bits, 1, s->bits_size, f); fclose(f); }
+}
+static long t_unlock(Obj *self, W level) { if (level == 0 && level < self->levels) dump_level(self->sub[level]); return 0; }
+static long s_unlock(Obj *self) { if (!self->parent || self->parent->sub[0] == self) dump_level(self); return 0; }
+// P2_NULL_D3D9_NO_DXT=1 : DXT1-5, ATI1/2 refusés (comme mtld3d sur un A13 sans BC).
+static long d_check_format(Obj *self, W adapter, W type, W adapter_format, W usage, W rtype, W format) {
+    (void)self; (void)adapter; (void)type; (void)adapter_format; (void)usage; (void)rtype;
+    static int no_dxt = -1;
+    if (no_dxt < 0) { const char *e = getenv("P2_NULL_D3D9_NO_DXT"); no_dxt = e && *e == '1'; }
+    uint32_t f = (uint32_t)format;
+    if (no_dxt && (f == 0x31545844 || f == 0x32545844 || f == 0x33545844 || f == 0x34545844 || f == 0x35545844
+                   || f == 0x31495441 || f == 0x32495441)) return 0x8876086aL;   // D3DERR_NOTAVAILABLE
+    return 0;
+}
 static long c_surface(Obj *self, W face, W level, void **out) { *out = self->sub[face * 16 + level]; ++self->refs; return 0; }
 static long c_lock(Obj *self, W face, W level, uint8_t *locked, W rect, W flags) { (void)rect; (void)flags; return lock_rect(self->sub[face * 16 + level], locked); }
 static long c_unlock(Obj *self, W face, W level) { (void)self; (void)face; (void)level; return 0; }
@@ -343,6 +366,7 @@ static void build(void) {
     SET(K_D3D, "IDirect3D9::EnumAdapterModes", d_enum_modes);
     SET(K_D3D, "IDirect3D9::GetAdapterDisplayMode", d_display_mode);
     SET(K_D3D, "IDirect3D9::GetDeviceCaps", d_caps);
+    SET(K_D3D, "IDirect3D9::CheckDeviceFormat", d_check_format);
     SET(K_D3D, "IDirect3D9::CreateDevice", d_create_device);
     SET(K_DEVICE, "IDirect3DDevice9::GetAvailableTextureMem", v_texture_mem);
     SET(K_DEVICE, "IDirect3DDevice9::GetDirect3D", v_get_direct3d);
@@ -384,6 +408,7 @@ static void build(void) {
     SET(K_TEXTURE, "IDirect3DTexture9::GetSurfaceLevel", t_surface_level);
     SET(K_TEXTURE, "IDirect3DTexture9::LockRect", t_lock);
     SET(K_TEXTURE, "IDirect3DTexture9::UnlockRect", t_unlock);
+    SET(K_SURFACE, "IDirect3DSurface9::UnlockRect", s_unlock);
     SET(K_CUBE, "IDirect3DCubeTexture9::GetLevelDesc", t_level_desc);
     SET(K_CUBE, "IDirect3DCubeTexture9::GetCubeMapSurface", c_surface);
     SET(K_CUBE, "IDirect3DCubeTexture9::LockRect", c_lock);
