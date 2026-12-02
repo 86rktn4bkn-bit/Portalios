@@ -125,6 +125,9 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
   ist bei MSVC Vtable-Eintrag 2 (ein Destruktor), nicht 3 – Eintrag 3 ist
   CEngineVGui::Init und wurde alle 100 ms erneut aufgerufen. Außerdem melden
   GetSystemMetrics/EnumDisplaySettings auf iOS jetzt Render-Pixel statt Punkte.
+  (5) 02.12. 18:32: GameUI läuft, Menüzustand erkannt („menu 1“), Touch-Manette erstellt;
+  dann SIGBUS in `EnumDisplaySettingsA`: memset über das vom Aufrufer gelieferte dmSize
+  (Müllwert) lief über das Stack-Ende → jetzt nur die Modusfelder schreiben.
 - eigene Daten: `Desktop\Portal` ist der Mod-Ordner `portal` (mit hl2.exe, bin),
   `Desktop\hl2` und `Desktop\platform` liegen daneben (viele lose Dateien, u. a.
   platform/resource/sourcescheme.res und linux_fonts, die in der lokalen Kopie fehlten).

@@ -76,10 +76,14 @@ static void u_EnumDisplaySettingsA(CPU *c) {
     uint32_t mode = ARG(1), out = ARG(2);
     if (mode != 0xffffffffu && mode != 0xfffffffeu && mode != 0) RET(0);   // un seul mode : l'actuel
     int w, h; screen_size(&w, &h);
-    uint16_t size = R16(out + 36) ? R16(out + 36) : 156;
-    memset(GPTR(out), 0, size);
-    W16(out + 36, size); W32(out + 40, 0x5c0000u);   // dmSize, dmFields (BITSPERPEL | PELSWIDTH | PELSHEIGHT | DISPLAYFREQUENCY)
-    W32(out + 104, 32); W32(out + 108, (uint32_t)w); W32(out + 112, (uint32_t)h); W32(out + 120, 60);
+    // Comme Windows, seuls les champs du mode sont écrits : dmSize vient de
+    // l'appelant et n'est pas toujours rempli (engine.dll sur l'iPhone : valeur
+    // quelconque, l'ancien memset de dmSize octets débordait de la pile).
+    rt_write_span(c, out, 124);
+    if (R16(out + 36) < 124) W16(out + 36, 156);   // dmSize (DEVMODEA)
+    W32(out + 40, 0x5c0000u);   // dmFields : BITSPERPEL | PELSWIDTH | PELSHEIGHT | DISPLAYFREQUENCY
+    W32(out + 104, 32); W32(out + 108, (uint32_t)w); W32(out + 112, (uint32_t)h);
+    W32(out + 116, 0); W32(out + 120, 60);   // dmDisplayFlags, dmDisplayFrequency
     RET(1);
 }
 static void u_SystemParametersInfoA(CPU *c) {

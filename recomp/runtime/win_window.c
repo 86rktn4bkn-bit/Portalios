@@ -260,7 +260,8 @@ static void test_type_text(const char *text, size_t length) {
 // Essai sans écran : P2_WIN_TEST_TYPE='s:texte;s:texte;...' (s = secondes depuis la
 // création de la fenêtre). « ` » (console) est tapé seul, le reste une seconde plus
 // tard, quand la console a le focus ; « | » = Entrée. Une étape « @dx dy » déplace la
-// souris en relatif (comme la visée tactile) sur 20 images.
+// souris en relatif (comme la visée tactile) sur 20 images ; « !blur », « !focus » :
+// focus de la fenêtre perdu, retrouvé.
 static void test_typing(void) {
     static struct { uint32_t at; char text[160]; } steps[16];
     static int count = -1, current, moves_left, move_dx, move_dy;
@@ -294,6 +295,14 @@ static void test_typing(void) {
     if ((int32_t)(now - resume) < 0 || now - start < steps[current].at) return;
     const char *text = steps[current].text;
     if (!pos) fprintf(stderr, "[win] test step %d \"%s\"\n", current, text);
+    if (text[0] == '!') {   // « !blur » / « !focus » : perte et retour du focus (comme sur l'iPhone)
+        SDL_Event e; SDL_zero(e);
+        e.type = SDL_WINDOWEVENT;
+        e.window.event = strcmp(text + 1, "blur") ? SDL_WINDOWEVENT_FOCUS_GAINED : SDL_WINDOWEVENT_FOCUS_LOST;
+        SDL_PushEvent(&e);
+        ++current; pos = 0;
+        return;
+    }
     if (text[0] == '@') {
         move_dx = move_dy = 0;
         sscanf(text + 1, "%d %d", &move_dx, &move_dy);
