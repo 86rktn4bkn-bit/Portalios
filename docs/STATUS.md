@@ -116,8 +116,13 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
   startet jetzt immer mit `-freetype` (FreeType + fontconfig wie unter Linux). Dafür:
   `FcPatternAdd` liest den FcValue im MSVC-Layout (16 Byte, Union ab +8), und Pfade, die
   fontconfig liefert (`/System/Library/Fonts/...`, Spieldateien), liest die Engine per
-  Windows-API wieder ein → `win_host_path` lässt sie als Host-Pfad durch. Lokal: keine
-  Abstürze, Konsole tippt `fontsok`, Schriften laden.
+  Windows-API wieder ein (in Kleinbuchstaben!) → `FcPatternGetString` merkt sich jeden
+  FC_FILE-Pfad, `win_host_path` findet ihn ohne Groß-/Kleinschreibung wieder (iOS ist
+  case-sensitiv, /var/mobile nicht auflistbar). Lokal: keine Abstürze, Schriften laden,
+  Maus-Blick im Spiel geprüft (getpos vorher/nachher, Gierwinkel ändert sich).
+- Test-Skript: `P2_WIN_TEST_TYPE='130:\`getpos|\`;135:@600 0;140:\`getpos|'` – Schritte
+  mit `;`, Sekunden ab Fenster, `@dx dy` = relative Mausbewegung. Im Menü ist die Konsole
+  (-console) schon offen: dort ohne führendes `` ` `` tippen.
 
 ## Offen / nächste Schritte (Windows-Weg)
 
