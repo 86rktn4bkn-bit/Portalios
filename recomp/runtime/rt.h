@@ -466,8 +466,12 @@ void *rt_handle_require(CPU *c, uint32_t handle, uint32_t kind, const char *what
 // (pointeurs rendus par GL/D3D9 vers des tampons de l'invité) ; 0 reste 0.
 uint32_t rt_guest_address(CPU *c, const void *host, const char *why);
 // Retour de structure i386 : eax = pointeur caché, que l'appelé dépile
-// (`ret 4`) ; rt_return ne dépile que l'adresse de retour, remontée d'un mot.
+// (`ret 4`, ABI System V de GCC) ; rt_return ne dépile que l'adresse de retour,
+// remontée d'un mot. MSVC (DLL Windows, rt_win_mode) : l'appelant dépile le
+// pointeur caché avec ses arguments, l'appelé ne retire rien.
+extern int rt_win_mode;
 static inline void rt_return_sret(CPU *c, uint32_t sret) {
+    if (rt_win_mode) { c->eax = sret; return; }
     uint32_t return_address = R32(c->esp);
     W32(c->esp + 4, return_address);
     c->esp += 4;
