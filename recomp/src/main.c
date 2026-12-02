@@ -73,11 +73,19 @@ int main(int argc, char **argv) {
         if (chdir(game)) { perror(game); rt_destroy(); return 2; }
         CPU cpu; rt_cpu_reset(&cpu); cpu.esp = 0x70800000;
         // shaderapidx9.dll n'est pas préparé : Direct3D 9 passe par shaderapivk (pont D3D9).
-        int noshader = 0, vulkan = 0;
-        for (int i = first; i < argc; ++i) { noshader |= !strcmp(argv[i], "-noshaderapi"); vulkan |= !strcmp(argv[i], "-vulkan"); }
+        // Polices : vguimatsurface.dll ne dessine par GDI (CreateFontA, GetGlyphOutline)
+        // que sous Windows ; -freetype lui fait prendre FreeType + fontconfig pour
+        // toutes, comme le build Linux (sinon hauteur de police 0 : division par zéro
+        // dans GameUI sur l'iPhone).
+        int noshader = 0, vulkan = 0, freetype = 0;
+        for (int i = first; i < argc; ++i) {
+            noshader |= !strcmp(argv[i], "-noshaderapi"); vulkan |= !strcmp(argv[i], "-vulkan");
+            freetype |= !strcmp(argv[i], "-freetype");
+        }
         char *arguments[256]; int count = 0;
-        for (int i = first; i < argc && count < 254; ++i) arguments[count++] = argv[i];
+        for (int i = first; i < argc && count < 253; ++i) arguments[count++] = argv[i];
         if (!noshader && !vulkan) arguments[count++] = "-vulkan";
+        if (!freetype) arguments[count++] = "-freetype";
         rt_guest_enter();
         int result = rt_win_main(&cpu, program_name, count, arguments);
         rt_destroy();

@@ -479,27 +479,31 @@ static int fontconfig_shim(CPU *c, const char *name) {
         if (handle) { pattern_of(c, handle); drop_pattern(handle, 1); }
     } else if (!strcmp(name, "FcPatternAdd")) {
         // FcPatternAdd(FcPattern*, const char*, FcValue, FcBool) : FcValue i386 de
-        // 12 octets passé par valeur (type, puis union alignée sur 4).
+        // 12 octets passé par valeur (type, puis union alignée sur 4). DLL Windows
+        // (MSVC, rt_win_mode) : le double de l'union l'aligne sur 8, soit 16 octets
+        // (type, 4 octets de remplissage, union).
+        extern int rt_win_mode;
+        const unsigned u = rt_win_mode ? 4 : 3, last = rt_win_mode ? 6 : 5;
         FcPattern *p = host_pattern(c, rt_arg32(c, 0));
         const char *object = rt_guest_cstr_or_null(c, rt_arg32(c, 1));
         FcValue value = {0};
         value.type = (FcType)(int32_t)rt_arg32(c, 2);
         switch (value.type) {
         case FcTypeVoid: break;
-        case FcTypeInteger: value.u.i = (int32_t)rt_arg32(c, 3); break;
-        case FcTypeBool: value.u.b = (FcBool)(int32_t)rt_arg32(c, 3); break;
-        case FcTypeDouble: { uint64_t bits = (uint64_t)rt_arg32(c, 3) | (uint64_t)rt_arg32(c, 4) << 32; memcpy(&value.u.d, &bits, 8); break; }
-        case FcTypeString: value.u.s = (const FcChar8 *)rt_guest_cstr_or_null(c, rt_arg32(c, 3)); break;  // copiée par FcValueSave
+        case FcTypeInteger: value.u.i = (int32_t)rt_arg32(c, u); break;
+        case FcTypeBool: value.u.b = (FcBool)(int32_t)rt_arg32(c, u); break;
+        case FcTypeDouble: { uint64_t bits = (uint64_t)rt_arg32(c, u) | (uint64_t)rt_arg32(c, u + 1) << 32; memcpy(&value.u.d, &bits, 8); break; }
+        case FcTypeString: value.u.s = (const FcChar8 *)rt_guest_cstr_or_null(c, rt_arg32(c, u)); break;  // copiée par FcValueSave
         case FcTypeMatrix: {
-            uint32_t m = rt_arg32(c, 3); FcMatrix matrix;
+            uint32_t m = rt_arg32(c, u); FcMatrix matrix;
             if (m) { rt_span(c, m, 32); matrix.xx = RD(m); matrix.xy = RD(m + 8); matrix.yx = RD(m + 16); matrix.yy = RD(m + 24); }
             value.u.m = m ? &matrix : NULL;
-            c->eax = (uint32_t)FcPatternAdd(p, object, value, (FcBool)rt_arg32(c, 5));
+            c->eax = (uint32_t)FcPatternAdd(p, object, value, (FcBool)rt_arg32(c, last));
             return 1;
         }
         default: rt_trap(c, c->eip, "FcPatternAdd value type not bridged (charset/langset/range/FT_Face)");
         }
-        c->eax = (uint32_t)FcPatternAdd(p, object, value, (FcBool)rt_arg32(c, 5));
+        c->eax = (uint32_t)FcPatternAdd(p, object, value, (FcBool)rt_arg32(c, last));
     } else if (!strcmp(name, "FcPatternGetString")) {
         Pattern *p = pattern_of(c, rt_arg32(c, 0));
         uint32_t out = rt_arg32(c, 3);

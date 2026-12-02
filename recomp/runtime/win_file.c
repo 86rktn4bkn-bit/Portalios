@@ -105,6 +105,28 @@ static void resolve_case(const char *root, const char *rest, char *out, size_t s
     }
     snprintf(out, size, "%s", built);
 }
+// Polices de l'hôte : avec -freetype, vguimatsurface prend le fichier que
+// fontconfig choisit (FC_FILE : /usr/share/fonts/..., sur iOS
+// /System/Library/Fonts/...) et le relit par ses propres API Windows, après
+// l'avoir mis en minuscules avec des « \ » (« \system\library\fonts\core\... »).
+// Un tel chemin hors du dossier du jeu désigne donc le fichier de l'hôte, s'il
+// existe (casse corrigée) et se trouve dans un dossier de polices ou dans le
+// dossier du jeu (polices du jeu ajoutées par FcConfigAppFontAddFile :
+// hl2/resource/halflife2.ttf).
+static int host_font_file(const char *rest, char *out, size_t size) {
+    char posix[2048];
+    snprintf(posix, sizeof(posix), "%s", rest);
+    for (char *q = posix; *q; ++q) if (*q == '\\') *q = '/';
+    size_t game_len = strlen(game_dir);
+    int in_game = game_len > 1 && !strncasecmp(posix, game_dir, game_len) && posix[game_len] == '/';
+    if (posix[0] != '/' || (!in_game && !strcasestr(posix, "fonts/"))) return 0;
+    char found[2048];
+    resolve_case("", posix + 1, found, sizeof(found));
+    struct stat st;
+    if (stat(found, &st) || !S_ISREG(st.st_mode)) return 0;
+    snprintf(out, size, "%s", found);
+    return 1;
+}
 int win_host_path(const char *windows_path, char *out, size_t size) {
     char full[2048];
     win_full_path(windows_path, full, sizeof(full));
@@ -118,6 +140,8 @@ int win_host_path(const char *windows_path, char *out, size_t size) {
     if (!strncasecmp(full, root, root_len) && (full[root_len] == '\\' || !full[root_len])) {
         base = game_dir;
         snprintf(rest, sizeof(rest), "%s", full + root_len);
+    } else if ((full[0] | 32) == 'c' && host_font_file(full + 2, out, size)) {
+        return 0;
     } else {
         static char drive[1100];
         snprintf(drive, sizeof(drive), "%s/drive_%c", user_dir, full[0] | 32);

@@ -111,6 +111,13 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
   libd3d9metal bereit, Suchpfade korrekt; dann SIGBUS in inputsystem.dll nach „Found joystick
   'iOS Accelerometer'“: `rt_return_sret` dropped the hidden pointer SysV-style (callee pops) –
   bei MSVC räumt der Aufrufer ab → in Windows-Modus kein Pop mehr (ac88bf5).
+  (3) Fenster, mtld3d-Gerät (A13), client/server/GameUI, Ton (waveOut) laufen; dann
+  Division durch null in GameUI.dll+0xf315f: GDI-Schrift hat Höhe 0 → Windows-Build
+  startet jetzt immer mit `-freetype` (FreeType + fontconfig wie unter Linux). Dafür:
+  `FcPatternAdd` liest den FcValue im MSVC-Layout (16 Byte, Union ab +8), und Pfade, die
+  fontconfig liefert (`/System/Library/Fonts/...`, Spieldateien), liest die Engine per
+  Windows-API wieder ein → `win_host_path` lässt sie als Host-Pfad durch. Lokal: keine
+  Abstürze, Konsole tippt `fontsok`, Schriften laden.
 
 ## Offen / nächste Schritte (Windows-Weg)
 
