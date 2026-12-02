@@ -1111,9 +1111,30 @@ static int d3d9_reset_call(CPU *c, const char *name, void *data) {
     rt_native_plugins_reset(self_of(c, data));
     return d3d9_call(c, name, data);
 }
+// Portalios, P2_D3D9_NO_R8G8B8=1 (iPhone sans textures BC, posé par metal_ios.m) :
+// D3DFMT_R8G8B8 refusé à CheckDeviceFormat. Sans BC, le moteur décompresse DXT1 en
+// R8G8B8, que mtld3d élargit en BGRA8 dans une passe de rendu ; sur l'iPhone SE
+// les surfaces du monde (DXT1) sortaient presque blanches, les modèles (DXT5,
+// A8R8G8B8) non. Refusé, le moteur prend X8R8G8B8, chargé comme les autres.
+static int d3d9_check_format_call(CPU *c, const char *name, void *data) {
+    static int refuse = -1;
+    if (refuse < 0) {
+        const char *e = getenv("P2_D3D9_NO_R8G8B8");
+        refuse = e && *e == '1';
+        if (refuse) fputs("d3d9: D3DFMT_R8G8B8 refused (P2_D3D9_NO_R8G8B8=1), DXT1 fallback goes to X8R8G8B8\n", stderr);
+    }
+    if (refuse && R32(c->esp + 8 + 20) == 20u) {   // CheckFormat == D3DFMT_R8G8B8
+        const D3d9Method *m = data;
+        c->eax = 0x8876086au;                         // D3DERR_NOTAVAILABLE
+        if (rt_win_mode) msvc_pop(c, 4u + rt_d3d9_method_arg_bytes[m - rt_d3d9_methods]);
+        return 1;
+    }
+    return d3d9_call(c, name, data);
+}
 static rt_shim_handler handler_of(const D3d9Method *m) {
     if (!strcmp(m->name, "IDirect3DDevice9::Reset") || !strcmp(m->name, "IDirect3DDevice9Ex::ResetEx"))
         return d3d9_reset_call;
+    if (!strcmp(m->name, "IDirect3D9::CheckDeviceFormat")) return d3d9_check_format_call;
     if (!is_present(m)) return d3d9_call;
     return rt_frame_times_enabled() ? d3d9_timed_present : d3d9_present_call;
 }

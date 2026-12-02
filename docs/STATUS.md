@@ -146,6 +146,13 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
   „OpenGL“ wird im Windows-Build ignoriert (vorher: Zähler „OPENGL“, kein Shader-Cache,
   kein mat_picmip). Offen: Ursache der HDR-Helligkeit (Lightmap-Format/sRGB in mtld3d?).
 
+- 02.12. 21:47: mit HDR aus immer noch fast weiße Flächen (Wände/Böden), Modelle normal.
+  Lokal (P2_NULL_D3D9_NO_DXT=1, P2_NULL_D3D9_DUMP) sehen Lightmaps und entpackte Texturen
+  normal aus → CPU-Seite in Ordnung. Ohne BC entpackt die Engine DXT1 nach **R8G8B8**,
+  mtld3d erweitert das in einer Render-Passage zu BGRA8; Modelle (DXT5 → A8R8G8B8) sind
+  nicht betroffen. Versuch: R8G8B8 bei CheckDeviceFormat ablehnen (`P2_D3D9_NO_R8G8B8=1`,
+  Standard ohne BC, Schalter „Texture fix (A13 brightness)“) → X8R8G8B8.
+
 ## Offen / nächste Schritte (Windows-Weg)
 
 1. Lokale Läufe weiter bis Hauptmenü (headless), dann Map `testchmb_a_00`.

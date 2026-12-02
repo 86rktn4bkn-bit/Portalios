@@ -168,6 +168,9 @@ static long v_create_texture(Obj *self, W width, W height, W levels, W usage, W 
     Obj *t = new_obj(K_TEXTURE);
     t->width = (uint32_t)width; t->height = (uint32_t)height; t->format = (uint32_t)format; t->usage = (uint32_t)usage;
     t->pool = (uint32_t)pool; t->type = 3;
+    if (getenv("P2_NULL_D3D9_DUMP"))
+        fprintf(stderr, "[null-d3d9] CreateTexture %p %ux%u levels %u format %u usage %#x pool %u\n", (void *)t,
+                t->width, t->height, (unsigned)levels, t->format, t->usage, t->pool);
     uint32_t n = 1, w = t->width, h = t->height;
     while ((w > 1 || h > 1) && n < 16) { w = w > 1 ? w / 2 : 1; h = h > 1 ? h / 2 : 1; ++n; }
     t->levels = levels && levels < n ? (uint32_t)levels : n;
@@ -265,11 +268,19 @@ static long t_surface_level(Obj *self, W level, void **out) {
     if (level >= self->levels) return 0x8876086cL;
     *out = self->sub[level]; ++self->refs; return 0;
 }
-static long lock_rect(Obj *s, uint8_t *locked) {
+// rect (RECT hôte : left, top, right, bottom) : pBits pointe sur son coin, comme D3D9.
+static long lock_rect_at(Obj *s, uint8_t *locked, W rect) {
     ensure_bits(s);
-    *(int32_t *)locked = (int32_t)s->pitch; *(void **)(locked + 8) = s->bits; return 0;
+    uint8_t *bits = s->bits;
+    if (rect) {
+        const int32_t *r = (const int32_t *)rect;
+        uint32_t block, bpb = bytes_per_block(s->format, &block);
+        bits += (size_t)(r[1] / (int32_t)block) * s->pitch + (size_t)(r[0] / (int32_t)block) * bpb;
+    }
+    *(int32_t *)locked = (int32_t)s->pitch; *(void **)(locked + 8) = bits; return 0;
 }
-static long t_lock(Obj *self, W level, uint8_t *locked, W rect, W flags) { (void)rect; (void)flags; return level < self->levels ? lock_rect(self->sub[level], locked) : 0x8876086cL; }
+static long lock_rect(Obj *s, uint8_t *locked) { return lock_rect_at(s, locked, 0); }
+static long t_lock(Obj *self, W level, uint8_t *locked, W rect, W flags) { (void)flags; return level < self->levels ? lock_rect_at(self->sub[level], locked, rect) : 0x8876086cL; }
 // P2_NULL_D3D9_DUMP=dossier : niveau 0 des textures d'au moins 128x128 écrit à chaque
 // UnlockRect (<objet>_<l>x<h>_<format>.raw, dernier contenu), pour examiner sur
 // Linux ce que le moteur envoie au GPU (lightmaps, textures décompressées).
@@ -309,7 +320,7 @@ static long lock_box(Obj *v, uint8_t *locked) {
 static long vt_lock(Obj *self, W level, uint8_t *locked, W box, W flags) { (void)box; (void)flags; return lock_box(self->sub[level], locked); }
 static long s_container(Obj *self, W iid, void **out) { (void)iid; if (!self->parent) { *out = NULL; return 0x80004002L; } *out = self->parent; ++self->parent->refs; return 0; }
 static long s_desc(Obj *self, uint32_t *desc) { surface_desc(self, desc); return 0; }
-static long s_lock(Obj *self, uint8_t *locked, W rect, W flags) { (void)rect; (void)flags; return lock_rect(self, locked); }
+static long s_lock(Obj *self, uint8_t *locked, W rect, W flags) { (void)flags; return lock_rect_at(self, locked, rect); }
 static long vol_desc(Obj *self, uint32_t *desc) {
     desc[0] = self->format; desc[1] = 2; desc[2] = self->usage; desc[3] = self->pool; desc[4] = self->width; desc[5] = self->height; desc[6] = self->depth; return 0;
 }
