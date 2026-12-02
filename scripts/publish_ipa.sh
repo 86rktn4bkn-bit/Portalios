@@ -10,6 +10,9 @@ notes="Portal für iPhone (unsigniert, für Sideloadly), gebaut aus Commit ${GIT
 Mit 7-Zip und dem Passwort (Secret PORTAL_KEY) entpacken, dann Portal.ipa mit Sideloadly installieren. Anleitung: README."
 if gh release view ipa-latest >/dev/null 2>&1; then
   gh release edit ipa-latest --notes "$notes"
+  # Tag auf den gebauten Commit setzen (sonst bliebe er auf dem ersten Build stehen).
+  gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/ipa-latest" -f sha="$GITHUB_SHA" -F force=true >/dev/null \
+    || echo "::warning::Tag ipa-latest konnte nicht verschoben werden."
 else
   gh release create ipa-latest --prerelease --title "Portal iOS (neuester Build)" --notes "$notes"
 fi
