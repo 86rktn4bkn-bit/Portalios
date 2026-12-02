@@ -297,14 +297,29 @@ static long t_unlock(Obj *self, W level) { if (level == 0 && level < self->level
 static long s_unlock(Obj *self) { if (!self->parent || self->parent->sub[0] == self) dump_level(self); return 0; }
 // P2_NULL_D3D9_NO_DXT=1 : DXT1-5, ATI1/2 refusés (comme mtld3d sur un A13 sans BC).
 static long d_check_format(Obj *self, W adapter, W type, W adapter_format, W usage, W rtype, W format) {
-    (void)self; (void)adapter; (void)type; (void)adapter_format; (void)usage; (void)rtype;
+    (void)self; (void)adapter; (void)type; (void)adapter_format;
     static int no_dxt = -1;
     if (no_dxt < 0) { const char *e = getenv("P2_NULL_D3D9_NO_DXT"); no_dxt = e && *e == '1'; }
     uint32_t f = (uint32_t)format;
-    if (no_dxt && (f == 0x31545844 || f == 0x32545844 || f == 0x33545844 || f == 0x34545844 || f == 0x35545844
-                   || f == 0x31495441 || f == 0x32495441)) return 0x8876086aL;   // D3DERR_NOTAVAILABLE
-    return 0;
+    long answer = no_dxt && (f == 0x31545844 || f == 0x32545844 || f == 0x33545844 || f == 0x34545844 || f == 0x35545844
+                             || f == 0x31495441 || f == 0x32495441) ? 0x8876086aL : 0;   // D3DERR_NOTAVAILABLE
+    if (getenv("P2_NULL_D3D9_STATS") && (usage & 0x50000))   // questions sRGB (lecture 0x10000, écriture 0x40000)
+        fprintf(stderr, "[null-d3d9] CheckDeviceFormat usage %#lx rtype %lu format %#x -> %s\n", (unsigned long)usage,
+                (unsigned long)rtype, f, answer ? "NOTAVAILABLE" : "OK");
+    return answer;
 }
+// P2_NULL_D3D9_STATS=1 : première apparition de chaque valeur des états sRGB
+// (D3DRS_SRGBWRITEENABLE 194, D3DSAMP_SRGBTEXTURE 11), pour voir le chemin de rendu choisi.
+static void note_state(const char *what, unsigned long value) {
+    static char seen[8][48]; static int count;
+    if (!getenv("P2_NULL_D3D9_STATS")) return;
+    char key[48]; snprintf(key, sizeof(key), "%s=%lu", what, value);
+    for (int i = 0; i < count; ++i) if (!strcmp(seen[i], key)) return;
+    if (count < 8) snprintf(seen[count++], sizeof(seen[0]), "%s", key);
+    fprintf(stderr, "[null-d3d9] first %s\n", key);
+}
+static long v_set_render_state(Obj *self, W state, W value) { (void)self; if (state == 194) note_state("SRGBWRITEENABLE", (unsigned long)value); return 0; }
+static long v_set_sampler_state(Obj *self, W sampler, W type, W value) { (void)self; (void)sampler; if (type == 11) note_state("SRGBTEXTURE", (unsigned long)value); return 0; }
 static long c_surface(Obj *self, W face, W level, void **out) { *out = self->sub[face * 16 + level]; ++self->refs; return 0; }
 static long c_lock(Obj *self, W face, W level, uint8_t *locked, W rect, W flags) { (void)rect; (void)flags; return lock_rect(self->sub[face * 16 + level], locked); }
 static long c_unlock(Obj *self, W face, W level) { (void)self; (void)face; (void)level; return 0; }
@@ -378,6 +393,8 @@ static void build(void) {
     SET(K_D3D, "IDirect3D9::GetAdapterDisplayMode", d_display_mode);
     SET(K_D3D, "IDirect3D9::GetDeviceCaps", d_caps);
     SET(K_D3D, "IDirect3D9::CheckDeviceFormat", d_check_format);
+    SET(K_DEVICE, "IDirect3DDevice9::SetRenderState", v_set_render_state);
+    SET(K_DEVICE, "IDirect3DDevice9::SetSamplerState", v_set_sampler_state);
     SET(K_D3D, "IDirect3D9::CreateDevice", d_create_device);
     SET(K_DEVICE, "IDirect3DDevice9::GetAvailableTextureMem", v_texture_mem);
     SET(K_DEVICE, "IDirect3DDevice9::GetDirect3D", v_get_direct3d);

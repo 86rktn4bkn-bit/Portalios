@@ -2,7 +2,8 @@
 // dans la clé P2Game de l'Info.plist ; rien n'est deviné à l'exécution.
 #pragma once
 
-typedef enum { RT_IOS_LAYOUT_PORTAL2, RT_IOS_LAYOUT_HL2 } rt_ios_layout;
+// PORTAL_PAD (Portalios) : Portal en disposition de manette (gâchettes, boutons en losange).
+typedef enum { RT_IOS_LAYOUT_PORTAL2, RT_IOS_LAYOUT_HL2, RT_IOS_LAYOUT_PORTAL_PAD } rt_ios_layout;
 
 typedef struct {
     const char *name;       // valeur de P2Game : "portal2", "portal1", "hl2"

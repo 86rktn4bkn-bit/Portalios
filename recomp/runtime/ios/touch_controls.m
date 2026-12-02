@@ -172,8 +172,8 @@ static UIImpactFeedbackGenerator *haptic;
 static void haptic_prepare(void) {
     static int wanted = -1;
     if (wanted < 0) {
-        // Portal 2 seulement : HL2 n'a pas ce réglage (tir tenu, pas de portails).
-        wanted = rt_ios_current_game()->layout == RT_IOS_LAYOUT_PORTAL2 && rt_ios_env_flag("P2_HAPTICS", 1);
+        // Portal seulement : HL2 n'a pas ce réglage (tir tenu, pas de portails).
+        wanted = rt_ios_current_game()->layout != RT_IOS_LAYOUT_HL2 && rt_ios_env_flag("P2_HAPTICS", 1);
         fprintf(stderr, "[ios] vibration au tir : %s\n", wanted ? "oui" : "non");
     }
     if (!wanted) return;
@@ -570,8 +570,7 @@ static const CGFloat kSplitSideInset = 20;
 // Les tapes au dos tirent les portails : leurs boutons ne servent que sans
 // elles, sauf choix contraire (P2_PORTAL_BUTTONS=1 toujours, =0 jamais).
 // Décidé une fois, après le démarrage des capteurs (initWithWindow:).
-// Portalios : boutons de portail aussi avec les tapes au dos (« auto » = affichés).
-static BOOL portal_buttons(void) { return RT_IOS_ENV_FLAG("P2_PORTAL_BUTTONS", 1); }
+static BOOL portal_buttons(void) { return RT_IOS_ENV_FLAG("P2_PORTAL_BUTTONS", !rt_ios_backtap_available()); }
 // Couleurs et icônes de la surcouche, créées une fois : renderIfNeeded est
 // appelé à chaque mouvement de doigt (jusqu'à 120 fois par seconde).
 static UIColor *blue, *orange, *ink, *icon_tint, *stick_ink, *line_ink, *red, *flag_red;
@@ -599,15 +598,31 @@ static UIImage *icon_image(NSString *symbol, CGFloat point_size) {
     static int count;
     for (int i = 0; i < count; ++i)
         if (cache[i].size == point_size && [cache[i].symbol isEqualToString:symbol]) return cache[i].image;
-    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:point_size
-                                                                                         weight:UIImageSymbolWeightBold];
-    UIImage *tinted = [[UIImage systemImageNamed:symbol withConfiguration:config]
-                       imageWithTintColor:icon_tint renderingMode:UIImageRenderingModeAlwaysOriginal];
-    // Rendue une fois en bitmap à l'échelle de l'écran : le CGImage d'une icône
-    // SF Symbols n'a pas sa teinte, et c'est lui que prend le calque.
-    UIImage *image = render_bitmap(tinted.size, ^(CGContextRef c) {
-        (void)c; [tinted drawInRect:CGRectMake(0, 0, tinted.size.width, tinted.size.height)];
-    });
+    UIImage *image;
+    if ([symbol hasPrefix:@"portal."]) {
+        // « portal.blue », « portal.orange » (disposition de manette, touch_layout.c) :
+        // un portail, anneau ovale de sa couleur, dessiné ici (aucun symbole système).
+        UIColor *color = [symbol isEqualToString:@"portal.orange"] ? [UIColor colorWithRed:1 green:.6 blue:.15 alpha:.95]
+                                                                    : [UIColor colorWithRed:.3 green:.68 blue:1 alpha:.95];
+        CGSize size = CGSizeMake(round(point_size * 1.05), round(point_size * 1.55));
+        CGFloat line = fmax(2.5, point_size * .2);
+        image = render_bitmap(size, ^(CGContextRef c) {
+            CGContextSetStrokeColorWithColor(c, color.CGColor);
+            CGContextSetLineWidth(c, line);
+            CGContextStrokeEllipseInRect(c, CGRectInset(CGRectMake(0, 0, size.width, size.height), line / 2 + .5, line / 2 + .5));
+        });
+    } else {
+        UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:point_size
+                                                                                             weight:UIImageSymbolWeightBold];
+        UIImage *symbolImage = [UIImage systemImageNamed:symbol withConfiguration:config];
+        if (!symbolImage) symbolImage = [UIImage systemImageNamed:@"circle.fill" withConfiguration:config];   // nom inconnu
+        UIImage *tinted = [symbolImage imageWithTintColor:icon_tint renderingMode:UIImageRenderingModeAlwaysOriginal];
+        // Rendue une fois en bitmap à l'échelle de l'écran : le CGImage d'une icône
+        // SF Symbols n'a pas sa teinte, et c'est lui que prend le calque.
+        image = render_bitmap(tinted.size, ^(CGContextRef c) {
+            (void)c; [tinted drawInRect:CGRectMake(0, 0, tinted.size.width, tinted.size.height)];
+        });
+    }
     if (count < (int)(sizeof(cache) / sizeof(*cache))) cache[count++] = (typeof(cache[0])){symbol, point_size, image};
     return image;
 }

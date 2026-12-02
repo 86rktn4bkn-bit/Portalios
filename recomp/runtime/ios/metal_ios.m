@@ -59,9 +59,10 @@ int rt_ios_metal_usable(char *why, size_t size) {
         return 0;
     }
     if (!bc) setenv("P2_IOS_NO_BC", "1", 1);   // ios/main_ios.c : textures réduites (mat_picmip)
-    // Sans BC, DXT1 décompressé en X8R8G8B8 plutôt qu'en R8G8B8 (runtime/d3d9.c) ;
-    // Réglages « Texture fix (A13) » éteint : P2_D3D9_NO_R8G8B8=0, pour comparer.
-    if (!bc) setenv("P2_D3D9_NO_R8G8B8", "1", 0);
+    // Sans BC (runtime/d3d9.c) : la question de lecture sRGB de DXT reçoit oui (sinon
+    // le moteur quitte son rendu sRGB : surfaces presque blanches), et DXT1 décompressé
+    // va en X8R8G8B8 plutôt qu'en R8G8B8. P2_D3D9_SRGB_DXT=0 dans l'environnement : essai.
+    if (!bc) { setenv("P2_D3D9_SRGB_DXT", "1", 0); setenv("P2_D3D9_NO_R8G8B8", "1", 0); }
     snprintf(why, size, "%s, %s, %.0f MiB recommended working set", device.name.UTF8String,
              bc ? "BC textures" : "no BC textures (CPU decompression)",
              (double)device.recommendedMaxWorkingSetSize / (1024.0 * 1024.0));

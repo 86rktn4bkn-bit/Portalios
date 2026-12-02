@@ -1111,25 +1111,46 @@ static int d3d9_reset_call(CPU *c, const char *name, void *data) {
     rt_native_plugins_reset(self_of(c, data));
     return d3d9_call(c, name, data);
 }
-// Portalios, P2_D3D9_NO_R8G8B8=1 (iPhone sans textures BC, posé par metal_ios.m) :
-// D3DFMT_R8G8B8 refusé à CheckDeviceFormat. Sans BC, le moteur décompresse DXT1 en
-// R8G8B8, que mtld3d élargit en BGRA8 dans une passe de rendu ; sur l'iPhone SE
-// les surfaces du monde (DXT1) sortaient presque blanches, les modèles (DXT5,
-// A8R8G8B8) non. Refusé, le moteur prend X8R8G8B8, chargé comme les autres.
+// Portalios, iPhone sans textures BC (variables posées par runtime/ios/metal_ios.m) :
+// - P2_D3D9_SRGB_DXT=1 : la question « lecture sRGB de DXT1-5 ? » (usage
+//   D3DUSAGE_QUERY_SRGBREAD seul) reçoit oui. shaderapidx9 décide de tout son rendu
+//   gamma-correct sur CheckDeviceFormat(X8R8G8B8, QUERY_SRGBREAD, TEXTURE, DXT1)
+//   (puis A8R8G8B8 en lecture et écriture sRGB) ; mtld3d refuse DXT1 sans BC, le
+//   moteur prenait alors son chemin sans sRGB : sur l'iPhone SE, les surfaces à
+//   lightmap sortaient presque blanches, HDR ou pas. Le moteur n'utilise pourtant
+//   pas DXT (la question sans usage reste refusée : il décompresse), et les formats
+//   8 bits qu'il crée à la place ont, eux, la lecture sRGB.
+// - P2_D3D9_NO_R8G8B8=1 : D3DFMT_R8G8B8 refusé. DXT1 décompressé va alors en
+//   X8R8G8B8, chargé par une simple copie, au lieu de R8G8B8 que mtld3d élargit en
+//   BGRA8 par une passe de rendu à chaque chargement.
+enum { D3D9_USAGE_QUERY_SRGBREAD = 0x10000u, D3D9_RTYPE_TEXTURE = 3u, D3D9_RTYPE_VOLUMETEXTURE = 4u,
+       D3D9_RTYPE_CUBETEXTURE = 5u, D3D9_FMT_R8G8B8 = 20u };
+static int env_on(const char *name) { const char *e = getenv(name); return e && *e == '1'; }
+static int is_dxt(uint32_t format) {
+    return format == D3D9_FOURCC('D', 'X', 'T', '1') || format == D3D9_FOURCC('D', 'X', 'T', '2')
+        || format == D3D9_FOURCC('D', 'X', 'T', '3') || format == D3D9_FOURCC('D', 'X', 'T', '4')
+        || format == D3D9_FOURCC('D', 'X', 'T', '5');
+}
 static int d3d9_check_format_call(CPU *c, const char *name, void *data) {
-    static int refuse = -1;
-    if (refuse < 0) {
-        const char *e = getenv("P2_D3D9_NO_R8G8B8");
-        refuse = e && *e == '1';
-        if (refuse) fputs("d3d9: D3DFMT_R8G8B8 refused (P2_D3D9_NO_R8G8B8=1), DXT1 fallback goes to X8R8G8B8\n", stderr);
+    static int srgb_dxt = -1, no_r8g8b8 = -1;
+    if (srgb_dxt < 0) {
+        srgb_dxt = env_on("P2_D3D9_SRGB_DXT");
+        no_r8g8b8 = env_on("P2_D3D9_NO_R8G8B8");
+        if (srgb_dxt) fputs("d3d9: DXT sRGB-read probe answered yes (P2_D3D9_SRGB_DXT=1), the engine keeps its sRGB pipeline\n", stderr);
+        if (no_r8g8b8) fputs("d3d9: D3DFMT_R8G8B8 refused (P2_D3D9_NO_R8G8B8=1), DXT1 fallback goes to X8R8G8B8\n", stderr);
     }
-    if (refuse && R32(c->esp + 8 + 20) == 20u) {   // CheckFormat == D3DFMT_R8G8B8
-        const D3d9Method *m = data;
-        c->eax = 0x8876086au;                         // D3DERR_NOTAVAILABLE
-        if (rt_win_mode) msvc_pop(c, 4u + rt_d3d9_method_arg_bytes[m - rt_d3d9_methods]);
-        return 1;
-    }
-    return d3d9_call(c, name, data);
+    uint32_t a = c->esp + 8, usage = R32(a + 12), rtype = R32(a + 16), format = R32(a + 20);
+    int32_t answer = 1;   // 1 : pas de réponse imposée
+    if (srgb_dxt && usage == D3D9_USAGE_QUERY_SRGBREAD && is_dxt(format)
+        && (rtype == D3D9_RTYPE_TEXTURE || rtype == D3D9_RTYPE_VOLUMETEXTURE || rtype == D3D9_RTYPE_CUBETEXTURE))
+        answer = 0;                                  // D3D_OK
+    else if (no_r8g8b8 && format == D3D9_FMT_R8G8B8)
+        answer = (int32_t)0x8876086au;              // D3DERR_NOTAVAILABLE
+    if (answer == 1) return d3d9_call(c, name, data);
+    const D3d9Method *m = data;
+    c->eax = (uint32_t)answer;
+    if (rt_win_mode) msvc_pop(c, 4u + rt_d3d9_method_arg_bytes[m - rt_d3d9_methods]);
+    return 1;
 }
 static rt_shim_handler handler_of(const D3d9Method *m) {
     if (!strcmp(m->name, "IDirect3DDevice9::Reset") || !strcmp(m->name, "IDirect3DDevice9Ex::ResetEx"))

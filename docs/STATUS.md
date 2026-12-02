@@ -153,6 +153,24 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
   nicht betroffen. Versuch: R8G8B8 bei CheckDeviceFormat ablehnen (`P2_D3D9_NO_R8G8B8=1`,
   Standard ohne BC, Schalter „Texture fix (A13 brightness)“) → X8R8G8B8.
 
+- 02.12. 23:25: R8G8B8-Versuch half nicht (immer noch weiß, HDR an/aus egal). **Ursache
+  gefunden**: shaderapivk prüft `CheckDeviceFormat(X8R8G8B8, QUERY_SRGBREAD, TEXTURE, DXT1)`
+  (+ A8R8G8B8 SRGBREAD|SRGBWRITE) und schaltet damit seinen ganzen sRGB-Rendering-Weg
+  (Flag in shaderapivk.dll bei 0x100500b4; `-nosrgb` schaltet ihn ab). Unser mtld3d-Patch
+  lehnt DXT ohne BC komplett ab → Engine nimmt den Weg ohne sRGB (laut mtld3d ungetestet,
+  HL2: schwarze Lightmaps; Portal auf A13: fast weiß). Lokal nachgewiesen (null D3D9,
+  `P2_NULL_D3D9_STATS=1`): ohne Antwort nie `SRGBWRITEENABLE/SRGBTEXTURE=1`, mit Antwort
+  beide an. Lösung in `runtime/d3d9.c`: `P2_D3D9_SRGB_DXT=1` (ohne BC von metal_ios.m
+  gesetzt) beantwortet nur die reine SRGBREAD-Frage für DXT1-5 mit OK; die Frage ohne
+  Usage bleibt abgelehnt (Engine entpackt weiter). Schalter „Texture fix“ wieder entfernt,
+  X8R8G8B8 statt R8G8B8 bleibt (einfache Kopie statt Render-Pass beim Hochladen).
+- Touch: neue Disposition `RT_IOS_LAYOUT_PORTAL_PAD` (portal1win) wie ein Controller:
+  LT orange oben links, RT blau oben rechts (graue Knöpfe, farbiger Portal-Ring, selbst
+  gezeichnet), Losange rechts unten A Springen / B Ducken (Umschalter) / X Benutzen /
+  Y Schnellspeichern (halten: laden), Kamera-Stick-Ruhepunkt .62. Tests in
+  `tests/checks_touch_layout.c` (lokal: siehe Commit). Portal-2-Disposition wieder wie
+  im Original (Portal-Knöpfe nur ohne Rückseiten-Tippen).
+
 ## Offen / nächste Schritte (Windows-Weg)
 
 1. Lokale Läufe weiter bis Hauptmenü (headless), dann Map `testchmb_a_00`.

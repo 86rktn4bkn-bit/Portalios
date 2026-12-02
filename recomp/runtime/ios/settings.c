@@ -21,7 +21,6 @@ const rt_ios_setting rt_ios_settings[] = {
     {"P2Renderer", "P2_RENDERER", NULL, NULL},                 // opengl, d3d9 (src/main.c)
     {"P2Upscale", "P2_IOS_UPSCALE", NULL, NULL},                // 1, 0.75, 0.5 : render.scale de mtld3d (Metal)
     {"P2HDR", "P2_HDR", "1", "0"},                             // build Windows : mat_hdr_level 2 ou 0 (ios/main_ios.c)
-    {"P2TexFix", "P2_D3D9_NO_R8G8B8", "1", "0"},               // sans BC : DXT1 en X8R8G8B8, pas en R8G8B8 (runtime/d3d9.c)
     {"P2TouchControls", "P2_TOUCH_CONTROLS", NULL, NULL},       // auto, 1, 0
     {"P2TouchLook", "P2_TOUCH_LOOK", NULL, NULL},               // vitesse de la caméra
     {"P2TouchAccel", "P2_TOUCH_ACCEL", NULL, NULL},             // accélération du trackpad (1 : aucune)

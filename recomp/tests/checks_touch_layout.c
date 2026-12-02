@@ -39,7 +39,8 @@ static const struct { double x, y, w, h; } areas[] = {
     {28, 20, 678 - 56, 466 - 20 - 34}, {28, 20, 951 - 56, 669 - 20 - 34}, {20, 0, 669 - 40, 476 - 34}};
 
 RT_CHECK(ios_touch_layout_fits_the_screen) {
-    for (int layout = RT_IOS_LAYOUT_PORTAL2; layout <= RT_IOS_LAYOUT_HL2; ++layout) {
+    for (int layout = RT_IOS_LAYOUT_PORTAL2; layout <= RT_IOS_LAYOUT_PORTAL_PAD; ++layout) {
+        int pad = layout == RT_IOS_LAYOUT_PORTAL_PAD, full = layout == RT_IOS_LAYOUT_HL2 || pad;   // règles de HL2
         int n;
         const rt_touch_button *b = rt_touch_layout((rt_ios_layout)layout, &n);
         assert(n > 0 && n <= 16);   // MAX_BUTTONS de touch_controls.m
@@ -57,11 +58,11 @@ RT_CHECK(ios_touch_layout_fits_the_screen) {
                 rt_touch_place(&b[i], x, y, w, h, &cx, &cy);
                 assert(cx - r >= x - .5 && cx + r <= x + w + .5 && cy - r >= y - .5 && cy + r <= y + h + .5);
                 assert(!(cx < corner_w && cy < corner_h));
-                if (layout == RT_IOS_LAYOUT_HL2) assert(!(cx - r < corner_w && cy - r < corner_h));   // pas même le bord
+                if (full) assert(!(cx - r < corner_w && cy - r < corner_h));   // pas même le bord
                 assert(hypot(cx - stick_x, cy - stick_y) > stick_r + r);
                 // HL2 : aucun bouton sur le stick de la caméra au repos (Portal 2 :
                 // le saut et l'accroupi y touchent, disposition d'origine).
-                if (layout == RT_IOS_LAYOUT_HL2) assert(hypot(cx - look_x, cy - stick_y) > stick_r + r);
+                if (full) assert(hypot(cx - look_x, cy - stick_y) > stick_r + r);
                 for (int j = 0; j < i; ++j) {
                     // Portal 2 sur iPhone SE : le portail bleu de droite touche la
                     // pause (disposition d'origine ; ses boutons ne s'affichent
@@ -116,4 +117,30 @@ RT_CHECK(ios_touch_layout_portal2_unchanged) {
         assert(b[i].action == old[i].action && b[i].flags == old[i].flags);
         assert(fabs(cx - old[i].cx) < .01 && fabs(cy - old[i].cy) < .01 && fabs(b[i].size - old[i].size) < .01);
     }
+}
+
+// Portal en disposition de manette (portal1win) : chaque commande une fois, toujours
+// affichée (sauf le ✗ du jeu de données), gâchettes de portail qui visent en glissant,
+// accroupi en bascule, losange des boutons de face sous le pouce droit.
+RT_CHECK(ios_touch_layout_portal_pad) {
+    int n, seen[RT_TOUCH_ACTION_COUNT] = {0};
+    const rt_touch_button *b = rt_touch_layout(RT_IOS_LAYOUT_PORTAL_PAD, &n);
+    for (int i = 0; i < n; ++i) {
+        ++seen[b[i].action];
+        assert(b[i].symbol && !(b[i].flags & RT_TOUCH_PORTAL));
+        assert(!!(b[i].flags & RT_TOUCH_DATASET) == (b[i].action == RT_TOUCH_FLAG_ERROR));
+        int aim = b[i].action == RT_TOUCH_FIRE || b[i].action == RT_TOUCH_ALT_FIRE;
+        assert(!!(b[i].flags & RT_TOUCH_AIM) == aim && !!(b[i].flags & RT_TOUCH_TOGGLE) == (b[i].action == RT_TOUCH_CROUCH));
+    }
+    static const rt_touch_action wanted[] = {RT_TOUCH_FIRE, RT_TOUCH_ALT_FIRE, RT_TOUCH_USE, RT_TOUCH_JUMP, RT_TOUCH_CROUCH,
+                                             RT_TOUCH_QUICKSAVE, RT_TOUCH_PAUSE, RT_TOUCH_LOOK_MODE, RT_TOUCH_FLAG_ERROR};
+    for (size_t i = 0; i < sizeof(wanted) / sizeof(*wanted); ++i) assert(seen[wanted[i]] == 1);
+    // iPhone SE : portail orange à gauche, bleu à droite, à la même hauteur ; le
+    // saut sous l'accroupi et l'utiliser, la sauvegarde au-dessus.
+    double at[RT_TOUCH_ACTION_COUNT][2] = {{0}};
+    for (int i = 0; i < n; ++i) rt_touch_place(&b[i], 0, 0, 667, 375, &at[b[i].action][0], &at[b[i].action][1]);
+    assert(at[RT_TOUCH_ALT_FIRE][0] < 333 && at[RT_TOUCH_FIRE][0] > 333 && at[RT_TOUCH_ALT_FIRE][1] == at[RT_TOUCH_FIRE][1]);
+    assert(at[RT_TOUCH_JUMP][1] > at[RT_TOUCH_CROUCH][1] && at[RT_TOUCH_CROUCH][1] == at[RT_TOUCH_USE][1]);
+    assert(at[RT_TOUCH_QUICKSAVE][1] < at[RT_TOUCH_USE][1] && at[RT_TOUCH_USE][0] < at[RT_TOUCH_JUMP][0]);
+    assert(at[RT_TOUCH_CROUCH][0] > at[RT_TOUCH_JUMP][0]);
 }

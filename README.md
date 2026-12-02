@@ -16,8 +16,8 @@ Fenster und Eingaben über SDL, Ton über SDL, Direct3D 9 über Metal (mtld3d).
   Rückseite des iPhones.
 - Geräte ohne BC-Texturen (A13): das Spiel entpackt die Texturen selbst, eine
   Stufe kleiner (`mat_picmip 1`).
-- Status: **spielbar, noch experimentell.** Bekannt: HDR-Beleuchtung ist zu hell
-  und daher standardmäßig aus.
+- Status: **spielbar, noch experimentell.** HDR-Beleuchtung ist auf dem A13 aus
+  Leistungsgründen standardmäßig aus (Einstellungen → Portal → HDR lighting).
 
 > **Du brauchst deine eigene Kopie von Portal.** Dieses Repo enthält keine
 > Valve-Dateien. Die Eingaben für den Build und die fertige App liegen hier nur
@@ -61,14 +61,19 @@ Fehlen die Daten, zeigt die App beim Start einen Hinweis.
 
 ## Auf dem iPhone
 
-- Linker Daumen: laufen, rechte Bildschirmhälfte: umsehen, Knöpfe für Springen,
-  Ducken, Benutzen und Pause.
-- Portale: Knöpfe oben links und oben rechts (blau außen, orange innen), oder auf
-  die **Rückseite** des iPhones tippen (links/rechts nahe am Rand).
+Die Touch-Steuerung ist wie ein Controller aufgebaut:
+
+- Linker Daumen: laufen; rechte Bildschirmhälfte: umsehen.
+- Portale wie die Schultertasten: **oben links orange**, **oben rechts blau**
+  (gedrückt halten und wischen zielt weiter). Oder auf die **Rückseite** des
+  iPhones tippen (links/rechts nahe am Rand).
+- Rechts unten wie A/B/X/Y: **Springen** (unten), **Ducken** (rechts, an/aus),
+  **Benutzen** (links), **Schnellspeichern** (oben; gedrückt halten: Schnellladen).
+- Pause oben rechts, Kamera-Modus (Stick/Trackpad) unten links.
 - Controller (z. B. PS/Xbox per Bluetooth) funktionieren, die Touch-Knöpfe
   verschwinden dann.
 - **Einstellungen → Portal**: Auflösung, Bildrate, HDR-Beleuchtung, Kamera-Tempo,
-  Rückseiten-Tippen, Portal-Knöpfe, Protokoll (`game.log` in den Dateien der App).
+  Rückseiten-Tippen, Protokoll (`game.log` in den Dateien der App).
 - Extra-Startargumente: Datei `launch.args` in die Dateien der App legen (ein
   Argument pro Zeile, z. B. `+map` und `testchmb_a_05`).
 

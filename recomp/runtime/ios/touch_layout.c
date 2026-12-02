@@ -59,13 +59,41 @@ static const rt_touch_button hl2[] = {
     {RT_TOUCH_LOOK_MODE, "r.joystick.fill", RT_TOUCH_INK, 0, 0, 170, EDGE, SMALL, 0},
 };
 
+// Portal en disposition de manette (Portalios, portal1win), comme Portal sur
+// Xbox 360 : gâchettes en haut, LT portail orange à gauche, RT portail bleu à
+// droite (icône : un portail de sa couleur, dessiné par touch_controls.m) ; sous
+// le pouce droit, les boutons de face en losange : A saut (bas), B accroupi
+// (droite, bascule : le pouce ne peut pas le tenir en sautant), X utiliser
+// (gauche), Y sauvegarde rapide (haut ; appui long : chargement rapide). Tous du
+// même gris que les autres boutons. Les gâchettes suivent le doigt (glisser vise).
+// Losange à partir du bord droit, à 68 % de la hauteur : même forme sur tous les
+// écrans ; le stick de la caméra au repos reste à gauche du losange.
+#define PAD_X (-96.0f)
+#define PAD_Y .68f
+#define PAD_D 46.0f
+#define PAD_B 48.0f
+static const rt_touch_button portal_pad[] = {
+    {RT_TOUCH_ALT_FIRE, "portal.orange", RT_TOUCH_INK, 0, 0, 52, 108, 58, RT_TOUCH_AIM},
+    {RT_TOUCH_FIRE, "portal.blue", RT_TOUCH_INK, 1, 0, -52, 108, 58, RT_TOUCH_AIM},
+    {RT_TOUCH_QUICKSAVE, "tray.and.arrow.down.fill", RT_TOUCH_INK, 1, PAD_Y, PAD_X, -PAD_D, PAD_B, 0},
+    {RT_TOUCH_USE, "hand.point.up.left.fill", RT_TOUCH_INK, 1, PAD_Y, PAD_X - PAD_D, 0, PAD_B, 0},
+    {RT_TOUCH_CROUCH, "arrow.down", RT_TOUCH_INK, 1, PAD_Y, PAD_X + PAD_D, 0, PAD_B, RT_TOUCH_TOGGLE},
+    {RT_TOUCH_JUMP, "arrow.up", RT_TOUCH_INK, 1, PAD_Y, PAD_X, PAD_D, PAD_B, 0},
+    {RT_TOUCH_PAUSE, "pause.fill", RT_TOUCH_INK, 1, 0, -EDGE, EDGE, SMALL, 0},
+    {RT_TOUCH_FLAG_ERROR, "xmark", RT_TOUCH_FLAG, 1, 0, -B * 1.35f, EDGE, SMALL, RT_TOUCH_DATASET},
+    {RT_TOUCH_LOOK_MODE, "r.joystick.fill", RT_TOUCH_INK, 0, 1, EDGE, -EDGE, SMALL, 0},
+};
+
 const rt_touch_button *rt_touch_layout(rt_ios_layout layout, int *count) {
     if (layout == RT_IOS_LAYOUT_HL2) { *count = (int)(sizeof(hl2) / sizeof(*hl2)); return hl2; }
+    if (layout == RT_IOS_LAYOUT_PORTAL_PAD) { *count = (int)(sizeof(portal_pad) / sizeof(*portal_pad)); return portal_pad; }
     *count = (int)(sizeof(portal2) / sizeof(*portal2));
     return portal2;
 }
 
-double rt_touch_look_rest(rt_ios_layout layout) { return layout == RT_IOS_LAYOUT_HL2 ? .64 : .80; }
+double rt_touch_look_rest(rt_ios_layout layout) {
+    return layout == RT_IOS_LAYOUT_HL2 ? .64 : layout == RT_IOS_LAYOUT_PORTAL_PAD ? .62 : .80;
+}
 
 double rt_touch_stick_rest(rt_ios_layout layout, int right, int split) {
     double rest = right ? rt_touch_look_rest(layout) : .16;

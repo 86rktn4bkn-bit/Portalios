@@ -31,7 +31,8 @@ static const rt_ios_game games[] = {
     {"portal1", "portal", "portal-userdata", "400", 1, RT_IOS_LAYOUT_PORTAL2, "VEngineCvar004", 10, 0},
     // Portal depuis les DLL Windows (Portalios, tools/winprep.py) : même jeu ;
     // game_state.c passe alors par vstdlib.dll/engine.dll en __thiscall.
-    {"portal1win", "portal", "portal-userdata", "400", 1, RT_IOS_LAYOUT_PORTAL2, "VEngineCvar004", 10, 1},
+    // Commandes en disposition de manette (touch_layout.c, portal_pad).
+    {"portal1win", "portal", "portal-userdata", "400", 1, RT_IOS_LAYOUT_PORTAL_PAD, "VEngineCvar004", 10, 1},
 };
 
 const rt_ios_game *rt_ios_game_named(const char *name) {
