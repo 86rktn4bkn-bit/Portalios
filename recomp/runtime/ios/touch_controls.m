@@ -570,7 +570,8 @@ static const CGFloat kSplitSideInset = 20;
 // Les tapes au dos tirent les portails : leurs boutons ne servent que sans
 // elles, sauf choix contraire (P2_PORTAL_BUTTONS=1 toujours, =0 jamais).
 // Décidé une fois, après le démarrage des capteurs (initWithWindow:).
-static BOOL portal_buttons(void) { return RT_IOS_ENV_FLAG("P2_PORTAL_BUTTONS", !rt_ios_backtap_available()); }
+// Portalios : boutons de portail aussi avec les tapes au dos (« auto » = affichés).
+static BOOL portal_buttons(void) { return RT_IOS_ENV_FLAG("P2_PORTAL_BUTTONS", 1); }
 // Couleurs et icônes de la surcouche, créées une fois : renderIfNeeded est
 // appelé à chaque mouvement de doigt (jusqu'à 120 fois par seconde).
 static UIColor *blue, *orange, *ink, *icon_tint, *stick_ink, *line_ink, *red, *flag_red;

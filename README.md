@@ -65,8 +65,10 @@ Fehlen die Daten, zeigt die App beim Start einen Hinweis.
 
 - Linker Daumen: laufen, rechte Bildschirmhälfte: umsehen, Knöpfe für
   Springen, Ducken, Benutzen, Pause.
-- Portale: die beiden Portal-Knöpfe oben, oder auf die **Rückseite** des
-  iPhones tippen (links/rechts nahe am Rand).
+- Portale: die Portal-Knöpfe oben links und oben rechts (blau außen, orange
+  innen), oder auf die **Rückseite** des iPhones tippen (links/rechts nahe am Rand).
+- **Einstellungen → Portal → HDR lighting**: aus (Standard). Mit HDR war das Bild
+  auf dem iPhone SE viel zu hell.
 - Controller (z. B. PS/Xbox per Bluetooth) funktionieren, die Touch-Knöpfe
   verschwinden dann.
 - **Einstellungen → Portal**: Auflösung, Bildrate, Renderer (Metal),

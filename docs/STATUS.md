@@ -138,6 +138,14 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
   mit `;`, Sekunden ab Fenster, `@dx dy` = relative Mausbewegung. Im Menü ist die Konsole
   (-console) schon offen: dort ohne führendes `` ` `` tippen.
 
+- 02.12. 19:30 **Portal läuft auf dem iPhone SE 2020**: Menü, testchmb_a_00 bis _02,
+  60 FPS (GPU ~9 ms), App ~1,3 GB, 10 min ohne Absturz. Rückmeldung Besitzer: Bild viel zu
+  hell (Lightmap-Flächen fast weiß, Modelle normal) und Portal-Knöpfe fehlen.
+  → HDR standardmäßig aus (`+mat_hdr_level 0`, Schalter Réglages „HDR lighting“, P2_HDR);
+  Portal-Knöpfe immer sichtbar (auch mit Rückseiten-Tippen); Renderer-Einstellung
+  „OpenGL“ wird im Windows-Build ignoriert (vorher: Zähler „OPENGL“, kein Shader-Cache,
+  kein mat_picmip). Offen: Ursache der HDR-Helligkeit (Lightmap-Format/sRGB in mtld3d?).
+
 ## Offen / nächste Schritte (Windows-Weg)
 
 1. Lokale Läufe weiter bis Hauptmenü (headless), dann Map `testchmb_a_00`.

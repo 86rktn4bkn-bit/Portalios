@@ -87,7 +87,13 @@ static void upscale_ignored(void) {
 }
 
 int rt_ios_metal_prepare(void) {
-    // Metal par défaut ; le réglage ou P2_RENDERER=opengl gardent OpenGL.
+    // Metal par défaut ; le réglage ou P2_RENDERER=opengl gardent OpenGL. Le build
+    // Windows (portal1win) n'a pas de chemin OpenGL : Metal quel que soit le réglage
+    // (sinon compteur « OPENGL », ni cache de shaders ni mat_picmip sans BC).
+    if (rt_ios_current_game()->windows && rt_renderer_request(getenv("P2_RENDERER")) < 0) {
+        fprintf(stderr, "[ios] renderer: setting OpenGL ignored, the Windows build always renders with Metal\n");
+        unsetenv("P2_RENDERER");
+    }
     if (rt_renderer_request(getenv("P2_RENDERER")) < 0) { upscale_ignored(); return 0; }
     char why[256];
     if (!d3d9metal_linked()) {
