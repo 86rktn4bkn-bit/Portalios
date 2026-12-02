@@ -1,7 +1,7 @@
 # Windows-Weg: Portal aus den Windows-DLLs
 
 Ziel: Portal (Steam-Build mit `shaderapivk.dll`, SDL2, DXVK – Stand 2024/25)
-aus eigene **Windows-Kopie** (`<Spielordner>`) nativ auf dem
+aus der eigenen **Windows-Kopie** des Spiels nativ auf dem
 iPhone, ohne das Linux-Depot 404. Spielprofil `portal1win` in `recomp/`.
 
 ## Warum das geht

@@ -2,22 +2,22 @@
 
 Hier zuerst lesen, um weiterzumachen.
 
-## Aktueller Weg (Besitzer, 30.11.2026): Windows-Version
+## Aktueller Weg (seit 30.11.2026): Windows-Version
 
-Besitzer will die **Windows-DLLs** verwenden statt des Linux-Depots. Plan, Aufbau und
+Verwendet werden die **Windows-DLLs** statt des Linux-Depots. Plan, Aufbau und
 Messwerte: `docs/WINDOWS-WEG.md`. Der Recompiler-Code liegt jetzt in `recomp/`
 (Kopie von source-recomp, GPL-3.0, Herkunft in `recomp/UPSTREAM.md`).
 Spielprofil: `portal1win`. Der Linux-Weg (`portal1`) bleibt als Alternative.
 
-Lokales Arbeiten (diese Sitzung): Windows-DLLs aus `<Spielordner>`
-nach `/mnt/user-data/uploads/Portal` holen (device_stage_files), dann
+Lokales Arbeiten: Windows-DLLs aus dem eigenen Spielordner nach
+`/mnt/user-data/uploads/Portal` kopieren, dann
 `recomp/config/local.json` = `{"game": "portal1win", "games": {"portal1win":
 {"game_root": "/mnt/user-data/uploads/Portal"}}}`, `python3 tools/gameprep.py`,
 Generierung mit `build_game.generate(..., whole_game=True, objdump='llvm-objdump')`.
 
 ## Ziel
 
-Portal 1 (Steam-App 400) nativ auf eigene iPhone SE 2020, gebaut ohne Mac per
+Portal 1 (Steam-App 400) nativ auf dem iPhone SE 2020, gebaut ohne Mac per
 GitHub Actions, installiert mit Sideloadly, Start ohne Steam mit `-game portal`.
 
 ## Weg
@@ -43,7 +43,7 @@ GitHub Actions, installiert mit Sideloadly, Start ohne Steam mit `-game portal`.
 ## Daten auf dem iPhone
 
 `Documents/` der App: `portal/`, `hl2/`, `platform/` (≈4,4 GB, aus
-`<Spielordner>`), per Apple-Geräte-App → Dateien → Portal.
+dem eigenen Spielordner), per Apple-Geräte-App → Dateien → Portal.
 Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log →
 `Documents/game.log`.
 
@@ -52,7 +52,7 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
 - 30.11.2026: Workflow, Skripte, Patch, README angelegt. Werkzeugkette auf GitHub
   (macos-15-intel) läuft: SDL2/FreeType/gl4es, Patch-Prüfung, libd3d9metal.
   macos-26 (arm64) bekam keinen Runner zugeteilt.
-- 30.11.2026: Secret `PORTAL_KEY` von Besitzer gesetzt.
+- 30.11.2026: Secret `PORTAL_KEY` gesetzt.
 - 30.11.2026 Windows-Weg: `winprep.py`, Recompiler-Erweiterungen, ganzes Spiel
   übersetzt (115.855 Funktionen, 66 offen, keine wichtige).
 - 30.11.2026 Windows-Schicht geschrieben: `runtime/win_teb.c` (TEB/PEB, TLS, stdcall-
@@ -90,7 +90,7 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
   WM_*-Nachrichten; das Spielfenster ist jetzt ein echtes SDL-Fenster (Metal auf iOS),
   SDL-Ereignisse (auch Touch-Steuerung) werden per Event-Watch zu Nachrichten.
   Pfad-Fix: `GetFullPathName("C:.")` = aktuelles Verzeichnis (vorher war „mod“ = Wurzel).
-  `bin/dxsupport.cfg` usw. kommen aus `prep/bin` (bin_data), da Besitzer `bin/` nicht kopiert.
+  `bin/dxsupport.cfg` usw. kommen aus `prep/bin` (bin_data), da `bin/` nicht aufs iPhone kopiert wird.
   Lokaler Test: `P2_NULL_D3D9=1 TIMEOUT=400 tools/run_linux_test.sh /mnt/user-data/uploads/Portal
   -condebug +map testchmb_a_00` → `portal/console.log`.
 
@@ -103,7 +103,7 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
 
 - 30.11.2026 19:07 UTC: **erster voller CI-Build portal1win erfolgreich** (Run 46485246359,
   31 min: 116.427 Funktionen, 643 MB C, 271 Dateien, Programm 190 MB, IPA 85 MB, mit
-  libd3d9metal). IPA verschlüsselt in Release `ipa-latest` → Besitzer testet.
+  libd3d9metal). IPA verschlüsselt in Release `ipa-latest` → Test auf dem iPhone.
 
 - 02.12.2026 **erste iPhone-Läufe**: (1) Daten nicht gefunden (iTunes-Kopie) → App sucht
   `<mod>/gameinfo.txt` jetzt bis zwei Ebenen unter Documents, listet sonst Documents im Log;
@@ -128,18 +128,18 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
   (5) 02.12. 18:32: GameUI läuft, Menüzustand erkannt („menu 1“), Touch-Manette erstellt;
   dann SIGBUS in `EnumDisplaySettingsA`: memset über das vom Aufrufer gelieferte dmSize
   (Müllwert) lief über das Stack-Ende → jetzt nur die Modusfelder schreiben.
-- eigene Daten: `Desktop\Portal` ist der Mod-Ordner `portal` (mit hl2.exe, bin),
-  `Desktop\hl2` und `Desktop\platform` liegen daneben (viele lose Dateien, u. a.
+- Spieldaten des Testgeräts: Mod-Ordner `portal` (mit hl2.exe, bin), daneben `hl2`
+  und `platform` (viele lose Dateien, u. a.
   platform/resource/sourcescheme.res und linux_fonts, die in der lokalen Kopie fehlten).
 - Lokale Nachbildung iPhone: `P2_WIN_DESKTOP=667x375 P2_NULL_D3D9_MODES=667x375,1334x750`,
   iOS-fontconfig unter Linux: `build/portal1win/linux-native-fcmin` (BIN_SUFFIX=-fcmin,
-  P2_FONT_DIRS=/usr/share/fonts), siehe Sitzungsnotizen.
+  P2_FONT_DIRS=/usr/share/fonts),.
 - Test-Skript: `P2_WIN_TEST_TYPE='130:\`getpos|\`;135:@600 0;140:\`getpos|'` – Schritte
   mit `;`, Sekunden ab Fenster, `@dx dy` = relative Mausbewegung. Im Menü ist die Konsole
   (-console) schon offen: dort ohne führendes `` ` `` tippen.
 
 - 02.12. 19:30 **Portal läuft auf dem iPhone SE 2020**: Menü, testchmb_a_00 bis _02,
-  60 FPS (GPU ~9 ms), App ~1,3 GB, 10 min ohne Absturz. Rückmeldung Besitzer: Bild viel zu
+  60 FPS (GPU ~9 ms), App ~1,3 GB, 10 min ohne Absturz. Rückmeldung vom Gerät: Bild viel zu
   hell (Lightmap-Flächen fast weiß, Modelle normal) und Portal-Knöpfe fehlen.
   → HDR standardmäßig aus (`+mat_hdr_level 0`, Schalter Réglages „HDR lighting“, P2_HDR);
   Portal-Knöpfe immer sichtbar (auch mit Rückseiten-Tippen); Renderer-Einstellung
@@ -151,17 +151,17 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
 1. Lokale Läufe weiter bis Hauptmenü (headless), dann Map `testchmb_a_00`.
 2. Fehlende Windows-Funktionen nach Bedarf ergänzen (Abbruch nennt den Namen).
    SEH (`RaiseException`, `RtlUnwind`) fehlt noch: nur nach `Sys_Error` gesehen.
-3. Besitzer testet die IPA auf dem iPhone (Grafik über shaderapivk → mtld3d); bei Fehlern
+3. IPA auf dem iPhone testen (Grafik über shaderapivk → mtld3d); bei Fehlern
    `game.log` aus den App-Dateien auswerten (Einstellungen → Portal → Protokoll).
 4. Neue DLL-Version von Valve: `PORTAL_KEY=… python3 scripts/pack_inputs_windows.py
    <Portal-Ordner>` und `inputs.7z` im Zweig `inputs` ersetzen.
 
-## Offen (Linux-Weg, falls Besitzer doch `download_depot 400 404` macht)
+## Offen (Linux-Weg, falls doch `download_depot 400 404` macht)
 
-1. Besitzer: `download_depot 400 404` in der Steam-Konsole (Konto, dem Portal gehört).
+1. `download_depot 400 404` in der Steam-Konsole (Konto, dem Portal gehört).
 2. Depot 404 + `portal/resource/game.icns` + `hl2/resource/gameui_*.txt` mit
    `scripts/pack_inputs.py` zu `inputs.7z` packen, Release `inputs` anlegen.
-3. Besitzer: Secret `PORTAL_KEY` setzen (Claude kann Actions-Secrets nicht setzen).
+3. Secret `PORTAL_KEY` setzen (Claude kann Actions-Secrets nicht setzen).
 4. Ersten vollen Build prüfen (Laufzeit, RAM auf dem 3-Kern-Runner, Linkfehler).
 5. Auf dem iPhone testen: Start, Menü, `testchmb_a_00`; `game.log` auswerten.
    Ein Absturz mit `target not recompiled` = fehlende Wurzel →

@@ -2,7 +2,7 @@
 #
 # Ablauf: recomp/ (Kopie von source-recomp mit Portalios-Änderungen) → iOS-Abhängigkeiten
 # (SDL2, FreeType, gl4es) → optional libd3d9metal (Metal-Renderer) → verschlüsselte
-# Eingaben (Linux-Depot 404 aus eigene eigener Steam-Kopie) entschlüsseln →
+# Eingaben (aus der eigenen Steam-Kopie) entschlüsseln →
 # rekompilieren → IPA verschlüsselt im Release "ipa-latest" ablegen. Eingaben: die
 # Windows-DLLs (Spielprofil portal1win) oder das Linux-Depot 404 (portal1).
 #

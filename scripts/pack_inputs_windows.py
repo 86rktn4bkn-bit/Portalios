@@ -4,7 +4,7 @@ inputs.7z (AES-256, Dateinamen verschlüsselt), für den Release "inputs".
 
     PORTAL_KEY=... python3 scripts/pack_inputs_windows.py <Portal-Spielordner> [inputs.7z]
 
-Inhalt (nur, was der Build braucht; die Spieldaten kopiert Besitzer selbst aufs iPhone):
+Inhalt (nur, was der Build braucht; die Spieldaten kommen per Dateifreigabe aufs iPhone):
   inputs/game/bin/<Modul>.dll|.asi|.flt      Windows-Module aus recomp/tools/games.py (portal1win)
   inputs/game/bin/dxsupport.cfg ...          bin_data aus games.py (Grafikstufen, Haptik)
   inputs/game/portal/bin/client.dll ...
