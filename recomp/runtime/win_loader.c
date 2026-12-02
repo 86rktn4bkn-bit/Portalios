@@ -45,9 +45,19 @@ int win_has_api(const char *dll, const char *function) {
     snprintf(name, sizeof(name), "%s!%s", dll, function);
     return win_find_api(name) != NULL;
 }
+// Pouls (journal) : dernier appel Windows du thread principal, pour voir où un
+// écran noir s'arrête sans débogueur (iPhone). Écrit sans verrou : indicatif.
+static const char *volatile main_last_api;
+static volatile uint32_t main_last_caller, main_in_api;
+static volatile unsigned long api_calls;
+static pthread_t main_thread_id;
 static void run_api(CPU *c, const WinApi *api) {
     uint32_t ret = R32(c->esp);
+    __atomic_add_fetch(&api_calls, 1, __ATOMIC_RELAXED);
+    int on_main = pthread_equal(pthread_self(), main_thread_id);
+    if (on_main) { main_last_api = api->name; main_last_caller = ret; main_in_api = 1; }
     api->fn(c);
+    if (on_main) main_in_api = 0;
     if (api->args > 0) {
         // __stdcall : l'appelé retire ses arguments. L'adresse de retour (éventuellement
         // déjà remplacée par la fonction elle-même) monte au-dessus des arguments ;
@@ -367,8 +377,28 @@ void win_exit_process(CPU *c, uint32_t code) {
 static void k_ExitProcess(CPU *c) { win_exit_process(c, ARG(0)); }
 
 int rt_win_mode;   // 1 : jeu Windows (conventions MSVC pour les ponts, steam.c)
+static void *heartbeat(void *unused) {
+    (void)unused;
+    unsigned long before = 0;
+    for (unsigned seconds = 15;; seconds += 15) {
+        sleep(15);
+        unsigned long now = __atomic_load_n(&api_calls, __ATOMIC_RELAXED);
+        const char *name = main_last_api;
+        uint32_t caller = main_last_caller;
+        const GuestModule *m = caller ? win_module_by_address(caller) : NULL;
+        fprintf(stderr, "[win] alive %u s: %lu Windows calls (+%lu); main thread %s %s from %s+%#x\n", seconds, now,
+                now - before, main_in_api ? "inside" : "last called", name ? name : "-", m ? m->name : "?",
+                m ? caller - m->base : caller);
+        before = now;
+    }
+    return NULL;
+}
+
 int rt_win_main(CPU *c, const char *program, int argc, char **argv) {
     rt_win_mode = 1;
+    main_thread_id = pthread_self();
+    pthread_t beat;
+    if (!pthread_create(&beat, NULL, heartbeat, NULL)) pthread_detach(beat);
     make_exe_image();
     make_command_line(argc, argv);
     rt_teb(c);

@@ -79,6 +79,9 @@ int main(int argc, char **argv) {
     // Réglages de l'app Réglages d'iOS : avant tout le reste (P2Log pose P2_LOG_FILE).
     char settings[1024];
     int applied = rt_ios_settings_load(settings, sizeof(settings));
+    // Build Windows (portal1win), encore en essai : journal toujours écrit, pour
+    // diagnostiquer un écran noir sans passer par les Réglages.
+    if (rt_ios_current_game()->windows && !getenv("P2_LOG_FILE")) setenv("P2_LOG_FILE", "Documents/game.log", 1);
     // Journal fiable : la console de simctl perd la fin quand le processus meurt.
     const char *log = getenv("P2_LOG_FILE");   // relatif : au conteneur de l'app (HOME)
     char log_path[PATH_MAX];
