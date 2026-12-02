@@ -11,7 +11,9 @@
 #include <SDL_main.h>
 #include <SDL_messagebox.h>
 #include <CoreFoundation/CoreFoundation.h>
+#include <dirent.h>
 #include <limits.h>
+#include <strings.h>
 #include <mach-o/dyld.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,6 +49,70 @@ static void read_launch_file(const char *bundle) {
 // sauvegarde du téléphone alors qu'elles viennent du Mac. Les sauvegardes du
 // joueur (<jeu>-userdata) restent sauvegardées. Attribut posé sur le dossier
 // (il vaut pour son contenu), seulement s'il manque : coût d'un stat par dossier.
+// Portalios : les données copiées par iTunes ou l'app Apple-Geräte peuvent être
+// rangées un niveau plus bas (Documents/Portal/portal, Documents/game/portal...)
+// ou avec une autre casse. Cherche un dossier qui contient <mod>/gameinfo.txt
+// (Documents puis ses sous-dossiers, deux niveaux) ; 1 si trouvé, dans out.
+static int has_mod(const char *dir, const char *mod) {
+    DIR *d = opendir(dir);
+    if (!d) return 0;
+    struct dirent *e;
+    int found = 0;
+    while (!found && (e = readdir(d))) {
+        if (strcasecmp(e->d_name, mod)) continue;
+        char sub[PATH_MAX]; struct stat st;
+        snprintf(sub, sizeof(sub), "%s/%s", dir, e->d_name);
+        DIR *m = opendir(sub);
+        struct dirent *f;
+        while (m && !found && (f = readdir(m))) {
+            char info[PATH_MAX];
+            snprintf(info, sizeof(info), "%s/%s", sub, f->d_name);
+            found = !strcasecmp(f->d_name, "gameinfo.txt") && !stat(info, &st) && S_ISREG(st.st_mode);
+        }
+        if (m) closedir(m);
+    }
+    closedir(d);
+    return found;
+}
+static int find_game_dir(const char *documents, const char *mod, char *out, size_t size, int depth) {
+    if (has_mod(documents, mod)) { snprintf(out, size, "%s", documents); return 1; }
+    if (!depth) return 0;
+    DIR *d = opendir(documents);
+    if (!d) return 0;
+    struct dirent *e;
+    int found = 0;
+    while (!found && (e = readdir(d))) {
+        if (e->d_name[0] == '.') continue;
+        char sub[PATH_MAX]; struct stat st;
+        snprintf(sub, sizeof(sub), "%s/%s", documents, e->d_name);
+        if (!stat(sub, &st) && S_ISDIR(st.st_mode)) found = find_game_dir(sub, mod, out, size, depth - 1);
+    }
+    closedir(d);
+    return found;
+}
+// Pour le journal quand rien n'est trouvé : ce qu'il y a vraiment dans Documents.
+static void list_documents(const char *documents) {
+    DIR *d = opendir(documents);
+    if (!d) { fprintf(stderr, "[ios] Documents illisible\n"); return; }
+    struct dirent *e;
+    fprintf(stderr, "[ios] contenu de Documents :\n");
+    while ((e = readdir(d))) {
+        if (e->d_name[0] == '.') continue;
+        char sub[PATH_MAX]; struct stat st;
+        snprintf(sub, sizeof(sub), "%s/%s", documents, e->d_name);
+        if (stat(sub, &st)) continue;
+        if (S_ISDIR(st.st_mode)) {
+            int n = 0; DIR *s2 = opendir(sub); struct dirent *f;
+            while (s2 && (f = readdir(s2))) n += f->d_name[0] != '.';
+            if (s2) closedir(s2);
+            fprintf(stderr, "[ios]   %s/ (%d entrées)\n", e->d_name, n);
+        } else {
+            fprintf(stderr, "[ios]   %s (%lld octets)\n", e->d_name, (long long)st.st_size);
+        }
+    }
+    closedir(d);
+}
+
 static void exclude_from_backup(const char *documents) {
     static const char *const folders[] = {"game", "prep", "linux"};
     char done[64] = "", already[64] = "";
@@ -156,15 +222,14 @@ int main(int argc, char **argv) {
                 // Portalios: prep and linux can ship inside the app bundle (IPA built
                 // on CI, installed with Sideloadly); the game data can sit straight in
                 // Documents (portal/, hl2/, platform/) instead of Documents/game.
-                char gameinfo[PATH_MAX];
-                snprintf(gameinfo, sizeof(gameinfo), "%s/%s/gameinfo.txt", documents, game->mod);
-                if (!strcmp(defaults[d].folder, "game") && !stat(gameinfo, &st))
-                    snprintf(path, sizeof(path), "%s", documents);
+                if (!strcmp(defaults[d].folder, "game") && find_game_dir(documents, game->mod, path, sizeof(path), 2))
+                    ;
                 else
                     snprintf(path, sizeof(path), "%s/%s", bundle, defaults[d].folder);
                 if (stat(path, &st) || !S_ISDIR(st.st_mode)) {
                     if (!strcmp(defaults[d].folder, "game")) {
-                        fprintf(stderr, "[ios] données du jeu absentes : %s/game\n", documents);
+                        fprintf(stderr, "[ios] données du jeu absentes : aucun %s/gameinfo.txt sous %s\n", game->mod, documents);
+                        list_documents(documents);
                         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Game data missing",
                             "Copy the folders portal, hl2 and platform from your PC copy of the game "
                             "into this app's Documents (Apple Devices app on Windows > Files > Portal), "
