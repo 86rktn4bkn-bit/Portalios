@@ -105,6 +105,13 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
   31 min: 116.427 Funktionen, 643 MB C, 271 Dateien, Programm 190 MB, IPA 85 MB, mit
   libd3d9metal). IPA verschlüsselt in Release `ipa-latest` → Besitzer testet.
 
+- 02.12.2026 **erste iPhone-Läufe**: (1) Daten nicht gefunden (iTunes-Kopie) → App sucht
+  `<mod>/gameinfo.txt` jetzt bis zwei Ebenen unter Documents, listet sonst Documents im Log;
+  Log ist im Windows-Build immer an. (2) Daten gefunden, Engine lädt bis shaderapivk,
+  libd3d9metal bereit, Suchpfade korrekt; dann SIGBUS in inputsystem.dll nach „Found joystick
+  'iOS Accelerometer'“: `rt_return_sret` dropped the hidden pointer SysV-style (callee pops) –
+  bei MSVC räumt der Aufrufer ab → in Windows-Modus kein Pop mehr (ac88bf5).
+
 ## Offen / nächste Schritte (Windows-Weg)
 
 1. Lokale Läufe weiter bis Hauptmenü (headless), dann Map `testchmb_a_00`.
