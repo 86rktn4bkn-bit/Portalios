@@ -242,29 +242,71 @@ static int watch(void *user, SDL_Event *e) {
     return 1;
 }
 static int is_main_thread(void) { return main_thread && SDL_ThreadID() == main_thread; }
-// Test (P2_WIN_TEST_TYPE="secondes:texte") : tape le texte au clavier une fois,
-// après ce délai depuis la création de la fenêtre ; « ` » ouvre la console,
-// « | » vaut Entrée. Vérifie le chemin SDL -> WM_KEYDOWN/WM_CHAR -> moteur.
-static void test_typing(void) {
-    static uint32_t start; static int done;
-    const char *spec = getenv("P2_WIN_TEST_TYPE");
-    if (done || !spec || !game_hwnd) return;
-    if (!start) start = now_ms();
-    if (now_ms() - start < (uint32_t)(atof(spec) * 1000)) return;
-    done = 1;
-    const char *text = strchr(spec, ':');
-    fprintf(stderr, "[win] test typing \"%s\"\n", text ? text + 1 : "");
-    for (const char *p = text ? text + 1 : ""; *p; ++p) {
+// Frappe d'essai : vérifie le chemin SDL -> WM_KEYDOWN/WM_CHAR -> moteur.
+static void test_type_text(const char *text, size_t length) {
+    for (const char *p = text; p < text + length && *p; ++p) {
         SDL_Event e; SDL_zero(e);
         SDL_Scancode code = *p == '`' ? SDL_SCANCODE_GRAVE : *p == '|' ? SDL_SCANCODE_RETURN : *p == ' ' ? SDL_SCANCODE_SPACE
                           : (*p >= 'a' && *p <= 'z') ? (SDL_Scancode)(SDL_SCANCODE_A + (*p - 'a'))
-                          : (*p >= '1' && *p <= '9') ? (SDL_Scancode)(SDL_SCANCODE_1 + (*p - '1')) : *p == '0' ? SDL_SCANCODE_0 : SDL_SCANCODE_UNKNOWN;
+                          : (*p >= '1' && *p <= '9') ? (SDL_Scancode)(SDL_SCANCODE_1 + (*p - '1')) : *p == '0' ? SDL_SCANCODE_0
+                          : *p == '_' || *p == '-' ? SDL_SCANCODE_MINUS : SDL_SCANCODE_UNKNOWN;
         e.type = SDL_KEYDOWN; e.key.state = SDL_PRESSED; e.key.keysym.scancode = code; e.key.keysym.sym = SDL_GetKeyFromScancode(code);
         SDL_PushEvent(&e);
         if (*p != '|' && *p != '`') { SDL_Event t; SDL_zero(t); t.type = SDL_TEXTINPUT; t.text.text[0] = *p; SDL_PushEvent(&t); }
         e.type = SDL_KEYUP; e.key.state = SDL_RELEASED;
         SDL_PushEvent(&e);
     }
+}
+// Essai sans écran : P2_WIN_TEST_TYPE='s:texte;s:texte;...' (s = secondes depuis la
+// création de la fenêtre). « ` » (console) est tapé seul, le reste une seconde plus
+// tard, quand la console a le focus ; « | » = Entrée. Une étape « @dx dy » déplace la
+// souris en relatif (comme la visée tactile) sur 20 images.
+static void test_typing(void) {
+    static struct { uint32_t at; char text[160]; } steps[16];
+    static int count = -1, current, moves_left, move_dx, move_dy;
+    static size_t pos;
+    static uint32_t start, resume;
+    if (count < 0) {
+        count = 0;
+        const char *spec = getenv("P2_WIN_TEST_TYPE");
+        for (const char *p = spec; p && *p && count < 16;) {
+            const char *end = strchr(p, ';');
+            size_t n = end ? (size_t)(end - p) : strlen(p);
+            const char *colon = memchr(p, ':', n);
+            if (colon) {
+                steps[count].at = (uint32_t)(atof(p) * 1000);
+                snprintf(steps[count].text, sizeof(steps[count].text), "%.*s", (int)(n - (size_t)(colon + 1 - p)), colon + 1);
+                ++count;
+            }
+            p = end ? end + 1 : p + n;
+        }
+    }
+    if (current >= count || !game_hwnd) return;
+    uint32_t now = now_ms();
+    if (!start) start = resume = now;
+    if (moves_left) {
+        SDL_Event e; SDL_zero(e);
+        e.type = SDL_MOUSEMOTION; e.motion.xrel = move_dx / 20; e.motion.yrel = move_dy / 20;
+        SDL_PushEvent(&e);
+        --moves_left;
+        return;
+    }
+    if ((int32_t)(now - resume) < 0 || now - start < steps[current].at) return;
+    const char *text = steps[current].text;
+    if (!pos) fprintf(stderr, "[win] test step %d \"%s\"\n", current, text);
+    if (text[0] == '@') {
+        move_dx = move_dy = 0;
+        sscanf(text + 1, "%d %d", &move_dx, &move_dy);
+        moves_left = 20; ++current; pos = 0;
+        return;
+    }
+    if (text[pos] == '`') { test_type_text("`", 1); ++pos; resume = now + 1000; }
+    else {
+        const char *tick = strchr(text + pos, '`');
+        size_t n = tick ? (size_t)(tick - (text + pos)) : strlen(text + pos);
+        test_type_text(text + pos, n); pos += n;
+    }
+    if (!text[pos]) { ++current; pos = 0; }
 }
 #if TARGET_OS_IPHONE
 void rt_ios_frame_hooks(void);   // runtime/ios/sdl_ios.m : arrière-plan, scène, état du jeu

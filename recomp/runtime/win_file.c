@@ -107,22 +107,39 @@ static void resolve_case(const char *root, const char *rest, char *out, size_t s
 }
 // Polices de l'hôte : avec -freetype, vguimatsurface prend le fichier que
 // fontconfig choisit (FC_FILE : /usr/share/fonts/..., sur iOS
-// /System/Library/Fonts/...) et le relit par ses propres API Windows, après
-// l'avoir mis en minuscules avec des « \ » (« \system\library\fonts\core\... »).
-// Un tel chemin hors du dossier du jeu désigne donc le fichier de l'hôte, s'il
-// existe (casse corrigée) et se trouve dans un dossier de polices ou dans le
-// dossier du jeu (polices du jeu ajoutées par FcConfigAppFontAddFile :
-// hl2/resource/halflife2.ttf).
+// /System/Library/Fonts/... ou une police du jeu dans Documents) et le relit par
+// ses propres API Windows, après l'avoir mis en minuscules avec des « \ »
+// (« \system\library\fonts\core\... »). runtime/fonts.c note chaque chemin
+// rendu ; un chemin hors du dossier du jeu qui en est un (casse ignorée) désigne
+// ce fichier de l'hôte. Sans note : dossier du jeu, ou dossier de polices existant
+// (casse corrigée ; sur iOS, le bac à sable peut refuser de lister /var/mobile).
+static char *remembered_files[256];
+static int remembered_count;
+void win_remember_host_file(const char *path) {
+    pthread_mutex_lock(&path_lock);
+    int known = 0;
+    for (int i = 0; i < remembered_count && !known; ++i) known = !strcmp(remembered_files[i], path);
+    if (!known && remembered_count < 256) remembered_files[remembered_count++] = strdup(path);
+    pthread_mutex_unlock(&path_lock);
+}
 static int host_font_file(const char *rest, char *out, size_t size) {
     char posix[2048];
     snprintf(posix, sizeof(posix), "%s", rest);
     for (char *q = posix; *q; ++q) if (*q == '\\') *q = '/';
-    size_t game_len = strlen(game_dir);
-    int in_game = game_len > 1 && !strncasecmp(posix, game_dir, game_len) && posix[game_len] == '/';
-    if (posix[0] != '/' || (!in_game && !strcasestr(posix, "fonts/"))) return 0;
+    if (posix[0] != '/') return 0;
+    int found_note = 0;
+    pthread_mutex_lock(&path_lock);
+    for (int i = 0; i < remembered_count && !found_note; ++i)
+        if (!strcasecmp(remembered_files[i], posix)) { snprintf(out, size, "%s", remembered_files[i]); found_note = 1; }
+    pthread_mutex_unlock(&path_lock);
+    if (found_note) return 1;
     char found[2048];
-    resolve_case("", posix + 1, found, sizeof(found));
+    size_t game_len = strlen(game_dir);
     struct stat st;
+    if (game_len > 1 && !strncasecmp(posix, game_dir, game_len) && posix[game_len] == '/')
+        resolve_case(game_dir, posix + game_len + 1, found, sizeof(found));
+    else if (strcasestr(posix, "fonts/")) resolve_case("", posix + 1, found, sizeof(found));
+    else return 0;
     if (stat(found, &st) || !S_ISREG(st.st_mode)) return 0;
     snprintf(out, size, "%s", found);
     return 1;

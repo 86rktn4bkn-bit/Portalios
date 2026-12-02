@@ -509,8 +509,14 @@ static int fontconfig_shim(CPU *c, const char *name) {
         uint32_t out = rt_arg32(c, 3);
         FcChar8 *s = NULL;
         rt_write_span(c, out, 4);
-        FcResult result = FcPatternGetString(p->host, rt_guest_cstr_or_null(c, rt_arg32(c, 1)), (int)(int32_t)rt_arg32(c, 2), &s);
+        const char *object = rt_guest_cstr_or_null(c, rt_arg32(c, 1));
+        FcResult result = FcPatternGetString(p->host, object, (int)(int32_t)rt_arg32(c, 2), &s);
         if (result == FcResultMatch) W32(out, s ? pattern_string(c, p, s) : 0);
+        // DLL Windows : le fichier choisi est relu par les API Windows, en minuscules
+        // (runtime/win_file.c retrouve le chemin exact de l'hôte).
+        extern int rt_win_mode;
+        void win_remember_host_file(const char *path);
+        if (rt_win_mode && result == FcResultMatch && s && object && !strcmp(object, FC_FILE)) win_remember_host_file((const char *)s);
         c->eax = (uint32_t)result;
     } else if (!strcmp(name, "FcPatternGetBool")) {
         FcPattern *p = host_pattern(c, rt_arg32(c, 0));
