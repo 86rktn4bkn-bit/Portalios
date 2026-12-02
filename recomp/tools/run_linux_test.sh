@@ -5,7 +5,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 GAME=${1:?dossier du jeu}; shift
-BIN=$PWD/build/portal1win/linux-native
+BIN=$PWD/build/portal1win/linux-native${BIN_SUFFIX:-}
 USER_DIR=${USER_DIR:-$PWD/build/portal1win/user}
 mkdir -p "$USER_DIR"
 export SDL_VIDEODRIVER=${SDL_VIDEODRIVER:-dummy} SDL_AUDIODRIVER=${SDL_AUDIODRIVER:-dummy}

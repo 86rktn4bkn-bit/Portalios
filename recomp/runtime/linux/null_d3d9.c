@@ -91,10 +91,29 @@ static long d_identifier(Obj *self, W adapter, W flags, uint8_t *id) {
     tail[0] = 0x106b; tail[1] = 0x0001;   // VendorId Apple, DeviceId
     return 0;
 }
-static unsigned long d_mode_count(Obj *self, W adapter, W format) { (void)self; (void)adapter; (void)format; return 1; }
-static void fill_mode(uint32_t *mode) { mode[0] = 1920; mode[1] = 1080; mode[2] = 60; mode[3] = 22; }   // X8R8G8B8
-static long d_enum_modes(Obj *self, W adapter, W format, W index, uint32_t *mode) { (void)self; (void)adapter; (void)format; (void)index; fill_mode(mode); return 0; }
-static long d_display_mode(Obj *self, W adapter, uint32_t *mode) { (void)self; (void)adapter; fill_mode(mode); return 0; }
+// Modes : 1920x1080, ou P2_NULL_D3D9_MODES="667x375,1334x750" (comme mtld3d sur l'iPhone ;
+// le mode d'affichage actuel est le dernier).
+static uint32_t mode_list[16][2];
+static unsigned mode_total;
+static void load_modes(void) {
+    if (mode_total) return;
+    const char *spec = getenv("P2_NULL_D3D9_MODES");
+    for (const char *p = spec; p && *p && mode_total < 16;) {
+        unsigned w = 0, h = 0;
+        if (sscanf(p, "%ux%u", &w, &h) == 2 && w && h) { mode_list[mode_total][0] = w; mode_list[mode_total][1] = h; ++mode_total; }
+        const char *comma = strchr(p, ',');
+        p = comma ? comma + 1 : "";
+    }
+    if (!mode_total) { mode_list[0][0] = 1920; mode_list[0][1] = 1080; mode_total = 1; }
+}
+static unsigned long d_mode_count(Obj *self, W adapter, W format) { (void)self; (void)adapter; (void)format; load_modes(); return mode_total; }
+static void fill_mode(uint32_t *mode, unsigned index) {
+    load_modes();
+    if (index >= mode_total) index = mode_total - 1;
+    mode[0] = mode_list[index][0]; mode[1] = mode_list[index][1]; mode[2] = 60; mode[3] = 22;   // X8R8G8B8
+}
+static long d_enum_modes(Obj *self, W adapter, W format, W index, uint32_t *mode) { (void)self; (void)adapter; (void)format; fill_mode(mode, index); return 0; }
+static long d_display_mode(Obj *self, W adapter, uint32_t *mode) { (void)self; (void)adapter; load_modes(); fill_mode(mode, mode_total - 1); return 0; }
 static void fill_caps(uint32_t *caps) {
     memset(caps, 0, 304);
     for (int i = 2; i < 22; ++i) caps[i] = 0xffffffffu;   // Caps .. LineCaps : tout
@@ -143,7 +162,7 @@ static long v_creation(Obj *self, uint32_t *params) { (void)self; memset(params,
 static long v_get_backbuffer(Obj *self, W chain, W index, W type, void **out) { (void)self; (void)chain; (void)index; (void)type; *out = backbuffer; ++backbuffer->refs; return 0; }
 static long v_get_swapchain(Obj *self, W index, void **out) { (void)self; (void)index; *out = swapchain; ++swapchain->refs; return 0; }
 static unsigned long v_swapchain_count(Obj *self) { (void)self; return 1; }
-static long v_display_mode(Obj *self, W chain, uint32_t *mode) { (void)self; (void)chain; fill_mode(mode); return 0; }
+static long v_display_mode(Obj *self, W chain, uint32_t *mode) { (void)self; (void)chain; load_modes(); fill_mode(mode, mode_total - 1); return 0; }
 static long v_create_texture(Obj *self, W width, W height, W levels, W usage, W format, W pool, void **out, W shared) {
     (void)self; (void)shared;
     Obj *t = new_obj(K_TEXTURE);
@@ -292,7 +311,7 @@ static long q_data(Obj *self, uint8_t *data, W size, W flags) {
 }
 static long sc_present(Obj *self, W a, W b, W c, W d, W e) { (void)self; (void)a; (void)b; (void)c; (void)d; (void)e; return 0; }
 static long sc_backbuffer(Obj *self, W index, W type, void **out) { (void)self; (void)index; (void)type; *out = backbuffer; ++backbuffer->refs; return 0; }
-static long sc_mode(Obj *self, uint32_t *mode) { (void)self; fill_mode(mode); return 0; }
+static long sc_mode(Obj *self, uint32_t *mode) { (void)self; load_modes(); fill_mode(mode, mode_total - 1); return 0; }
 static long sc_params(Obj *self, uint8_t *params) {
     (void)self; memset(params, 0, 64);
     uint32_t *p = (uint32_t *)params; p[0] = backbuffer->width; p[1] = backbuffer->height; p[2] = backbuffer->format; p[3] = 1;

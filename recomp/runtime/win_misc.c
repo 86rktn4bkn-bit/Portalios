@@ -5,6 +5,9 @@
 // l'essentiel de user32/gdi32 ne sert qu'à des chemins hérités et répond ici de
 // façon neutre (pas de messages, fenêtres factices). Pas de réseau (jeu solo) :
 // les sockets échouent proprement (WSAENETDOWN).
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include "win32.h"
 #include <SDL2/SDL.h>
 #include <sys/stat.h>
@@ -17,9 +20,24 @@
 // ---- user32 -------------------------------------------------------------------
 #define FAKE_HWND 0x00010010u
 #define FAKE_HDC 0x01010010u
+// Taille du bureau (GetSystemMetrics, EnumDisplaySettings, GetDeviceCaps...). Sur
+// l'iPhone, SDL la donne en points (667x375 sur un SE) : le jeu se croyait alors
+// en 375 lignes, ses polices proportionnelles tombaient à 0 pixel (division par
+// zéro dans TextEntry de GameUI). rt_ios_get_desktop_display_mode la rend en
+// pixels de rendu (résolution du jeu). P2_WIN_DESKTOP="667x375" : essai.
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+int rt_ios_get_desktop_display_mode(int display, SDL_DisplayMode *mode);   // runtime/ios/sdl_ios.m
+#define desktop_mode rt_ios_get_desktop_display_mode
+#else
+#define desktop_mode SDL_GetDesktopDisplayMode
+#endif
 static void screen_size(int *w, int *h) {
+    // Essai : P2_WIN_DESKTOP="667x375" remplace la taille que SDL donnerait (une fois
+    // la vidéo SDL initialisée, comme sur l'iPhone).
+    const char *forced = getenv("P2_WIN_DESKTOP");
     SDL_DisplayMode mode;
-    if (SDL_WasInit(SDL_INIT_VIDEO) && !SDL_GetDesktopDisplayMode(0, &mode)) { *w = mode.w; *h = mode.h; return; }
+    if (SDL_WasInit(SDL_INIT_VIDEO) && forced && sscanf(forced, "%dx%d", w, h) == 2 && *w > 0 && *h > 0) return;
+    if (SDL_WasInit(SDL_INIT_VIDEO) && !desktop_mode(0, &mode) && mode.w > 0 && mode.h > 0) { *w = mode.w; *h = mode.h; return; }
     *w = 1920; *h = 1080;
 }
 static void u_GetSystemMetrics(CPU *c) {

@@ -6,7 +6,8 @@
 // donc au moteur : IEngineVGui (« VEngineVGui001 », obtenu par CreateInterface
 // d'engine.so), méthode IsGameUIVisible, 4e entrée de sa table virtuelle (deux
 // destructeurs, GetPanel, IsGameUIVisible ; vérifié dans le code traduit :
-// m_pGameUI ? m_pGameUI->IsGameUIActive() : false).
+// m_pGameUI ? m_pGameUI->IsGameUIActive() : false). DLL Windows (MSVC, un seul
+// destructeur) : 3e entrée (engine.dll, vtable de CEngineVGui).
 //
 // Il règle aussi, pour la manette virtuelle du stick tactile (touch_controls.m),
 // la courbe de réponse du déplacement au joystick (joy_response_move) : voir
@@ -225,7 +226,10 @@ void rt_ios_game_state_poll(void) {
         if (engine_vgui) fprintf(stderr, "[ios] état du jeu : IEngineVGui à %#x\n", engine_vgui);
         if (!engine_vgui) return;
     }
-    uint32_t method = R32(R32(engine_vgui) + 3 * 4);
+    // IsGameUIVisible : entrée 3 chez GCC (deux destructeurs), 2 chez MSVC (un seul).
+    // L'entrée 3 des DLL Windows est CEngineVGui::Init : rappelée toutes les 100 ms,
+    // elle recréait l'interface et finissait en division par zéro dans GameUI.
+    uint32_t method = R32(R32(engine_vgui) + (rt_win_mode ? 2 : 3) * 4);
     int visible = (call_method(c, method, engine_vgui, NULL, 0) & 0xff) != 0;
     if (visible != ui_visible) fprintf(stderr, "[ios] interface du jeu %s\n", visible ? "affichée" : "masquée");
     // En jeu, les commandes tactiles sont une manette : Source ouvre alors ses

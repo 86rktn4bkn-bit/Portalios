@@ -120,6 +120,17 @@ Spielstände: `Documents/portal-userdata`. Log: Einstellungen → Portal → Log
   FC_FILE-Pfad, `win_host_path` findet ihn ohne Groß-/Kleinschreibung wieder (iOS ist
   case-sensitiv, /var/mobile nicht auflistbar). Lokal: keine Abstürze, Schriften laden,
   Maus-Blick im Spiel geprüft (getpos vorher/nachher, Gierwinkel ändert sich).
+  (4) Schriften laden jetzt (iOS-Systemschriften + Spielschriften), aber gleicher Absturz
+  GameUI+0xf315f: Ursache war **game_state.c** (nur iOS): IEngineVGui::IsGameUIVisible
+  ist bei MSVC Vtable-Eintrag 2 (ein Destruktor), nicht 3 – Eintrag 3 ist
+  CEngineVGui::Init und wurde alle 100 ms erneut aufgerufen. Außerdem melden
+  GetSystemMetrics/EnumDisplaySettings auf iOS jetzt Render-Pixel statt Punkte.
+- eigene Daten: `Desktop\Portal` ist der Mod-Ordner `portal` (mit hl2.exe, bin),
+  `Desktop\hl2` und `Desktop\platform` liegen daneben (viele lose Dateien, u. a.
+  platform/resource/sourcescheme.res und linux_fonts, die in der lokalen Kopie fehlten).
+- Lokale Nachbildung iPhone: `P2_WIN_DESKTOP=667x375 P2_NULL_D3D9_MODES=667x375,1334x750`,
+  iOS-fontconfig unter Linux: `build/portal1win/linux-native-fcmin` (BIN_SUFFIX=-fcmin,
+  P2_FONT_DIRS=/usr/share/fonts), siehe Sitzungsnotizen.
 - Test-Skript: `P2_WIN_TEST_TYPE='130:\`getpos|\`;135:@600 0;140:\`getpos|'` – Schritte
   mit `;`, Sekunden ab Fenster, `@dx dy` = relative Mausbewegung. Im Menü ist die Konsole
   (-console) schon offen: dort ohne führendes `` ` `` tippen.
