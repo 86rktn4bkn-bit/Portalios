@@ -26,7 +26,7 @@ Fenster und Eingaben über SDL, Ton über SDL, Direct3D 9 über Metal (mtld3d).
 
 1. Repo als **privates** Repo anlegen (Valve-Dateien dürfen nicht öffentlich
    liegen). Ein Passwort ist dann nicht nötig.
-2. Die Windows-DLLs aus deinem Portal-Ordner verschlüsselt packen:
+2. Die Windows-DLLs aus deinem Portal-Ordner packen:
    `python3 scripts/pack_inputs_windows.py <Portal-Ordner>`
    und das entstandene `inputs.7z` als einzige Datei in einen Zweig **`inputs`**
    legen (oder als Release `inputs` hochladen). Nach einem Spiel-Update neu packen.
