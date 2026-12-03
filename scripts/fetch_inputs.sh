@@ -1,6 +1,7 @@
 #!/bin/bash
-# Lädt inputs.7z (verschlüsselt) aus dem Release "inputs" und entpackt es mit
-# dem Secret PORTAL_KEY nach ./inputs:
+# Lädt inputs.7z aus dem Release "inputs" (oder Zweig "inputs") und entpackt es
+# nach ./inputs. Das Repo ist privat: inputs.7z ist normalerweise unverschlüsselt.
+# Ist das Secret PORTAL_KEY gesetzt, wird es als Passwort benutzt (alter Weg).
 #   inputs/depot_404/...                      Linux-Binärdateien (download_depot 400 404)
 #   inputs/game/portal/resource/game.icns     App-Symbol
 #   inputs/game/hl2/resource/gameui_<sprache>.txt   damit die Sprache erkannt wird
@@ -11,7 +12,7 @@ ready=false
 # Quelle: Release "inputs", sonst Zweig "inputs" (verwaister Zweig nur mit
 # inputs.7z, für Sitzungen ohne Recht, Releases anzulegen).
 fetched=false
-if [ -n "${PORTAL_KEY:-}" ]; then
+if true; then
   if gh release download inputs --pattern 'inputs.7z*' --dir enc --clobber 2>/dev/null; then
     fetched=true
   elif git fetch -q --depth 1 origin inputs 2>/dev/null; then
@@ -19,13 +20,14 @@ if [ -n "${PORTAL_KEY:-}" ]; then
     git show FETCH_HEAD:inputs.7z > enc/inputs.7z && fetched=true
   fi
 fi
-if [ -z "${PORTAL_KEY:-}" ]; then
-  echo "::warning::Secret PORTAL_KEY fehlt: nur die Werkzeugkette wurde gebaut (siehe README, Schritt 2)."
-elif [ "$fetched" != true ]; then
+if [ "$fetched" != true ]; then
   echo "::warning::inputs.7z fehlt (Release oder Zweig 'inputs'): nur die Werkzeugkette wurde gebaut."
 else
   first=$(ls enc/inputs.7z enc/inputs.7z.001 2>/dev/null | head -1 || true)
-  7zz x -y -bso0 -bsp0 -p"$PORTAL_KEY" -o"$GITHUB_WORKSPACE" "$first"
+  if ! 7zz x -y -bso0 -bsp0 -p"${PORTAL_KEY:-}" -o"$GITHUB_WORKSPACE" "$first"; then
+    echo "::error::inputs.7z lässt sich nicht entpacken (verschlüsselt mit unbekanntem Passwort?). Neu packen ohne Passwort, siehe README."
+    exit 1
+  fi
   rm -rf enc
   if [ -f inputs/game/bin/engine.dll ]; then
     # Windows-Weg (Spielprofil portal1win, docs/WINDOWS-WEG.md).

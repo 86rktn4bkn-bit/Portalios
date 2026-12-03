@@ -1,5 +1,12 @@
 # Stand (Übergabe-Datei)
 
+> **03.12.2026: Repo ist jetzt privat, kein Passwort mehr.** Das alte Secret
+> `PORTAL_KEY` ist entfernt (Passwort vergessen). Eingaben und IPA werden
+> unverschlüsselt abgelegt (`Portal.ipa` im Release `ipa-latest`). Die alten,
+> verschlüsselten `inputs.7z` lassen sich nicht mehr öffnen und müssen aus der
+> eigenen Steam-Installation neu gepackt werden
+> (`python3 scripts/pack_inputs_windows.py <Portal-Ordner>`).
+
 Hier zuerst lesen, um weiterzumachen.
 
 ## Aktueller Weg (seit 30.11.2026): Windows-Version

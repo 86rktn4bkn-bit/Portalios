@@ -82,7 +82,7 @@ jobs:
         continue-on-error: true
         run: scripts/build_metal.sh
 
-      - name: Eingaben entschlüsseln
+      - name: Eingaben holen
         id: inputs
         env:
           PORTAL_KEY: ${{ secrets.PORTAL_KEY }}
@@ -96,7 +96,7 @@ jobs:
           PROFILE: ${{ steps.inputs.outputs.profile }}
         run: scripts/build_portal.sh
 
-      - name: IPA verschlüsselt veröffentlichen
+      - name: IPA veröffentlichen
         if: steps.inputs.outputs.ready == 'true'
         env:
           PORTAL_KEY: ${{ secrets.PORTAL_KEY }}

@@ -2,7 +2,8 @@
 """Packt die Eingaben des Windows-Wegs (Spielprofil portal1win) verschlüsselt in
 inputs.7z (AES-256, Dateinamen verschlüsselt), für den Release "inputs".
 
-    PORTAL_KEY=... python3 scripts/pack_inputs_windows.py <Portal-Spielordner> [inputs.7z]
+    python3 scripts/pack_inputs_windows.py <Portal-Spielordner> [inputs.7z]
+    (mit PORTAL_KEY=... davor wird wie früher verschlüsselt)
 
 Inhalt (nur, was der Build braucht; die Spieldaten kommen per Dateifreigabe aufs iPhone):
   inputs/game/bin/<Modul>.dll|.asi|.flt      Windows-Module aus recomp/tools/games.py (portal1win)
@@ -26,9 +27,7 @@ def main():
         sys.exit(__doc__)
     game = Path(sys.argv[1])
     out = Path(sys.argv[2] if len(sys.argv) > 2 else 'inputs.7z')
-    key = os.environ.get('PORTAL_KEY')
-    if not key:
-        sys.exit('PORTAL_KEY fehlt')
+    key = os.environ.get('PORTAL_KEY') or None  # Repo ist privat: ohne Passwort
     profile = games.GAMES['portal1win']
     found = {}
     for directory in profile['lib_dirs']:
@@ -41,7 +40,7 @@ def main():
     bin_names = {p.name.lower(): p for p in (game / 'bin').iterdir()}
     files += [bin_names[n.lower()] for n in profile.get('bin_data', ()) if n.lower() in bin_names]
     files += [game / 'portal/resource/game.icns', *sorted((game / 'hl2/resource').glob('gameui_*.txt'))]
-    with py7zr.SevenZipFile(out, 'w', password=key, header_encryption=True) as archive:
+    with py7zr.SevenZipFile(out, 'w', password=key, header_encryption=bool(key)) as archive:
         for path in files:
             if path.is_file():
                 archive.write(path, f'inputs/game/{path.relative_to(game).as_posix()}')

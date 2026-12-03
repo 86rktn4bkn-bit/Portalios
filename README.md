@@ -20,15 +20,14 @@ Fenster und Eingaben über SDL, Ton über SDL, Direct3D 9 über Metal (mtld3d).
   Leistungsgründen standardmäßig aus (Einstellungen → Portal → HDR lighting).
 
 > **Du brauchst deine eigene Kopie von Portal.** Dieses Repo enthält keine
-> Valve-Dateien. Die Eingaben für den Build und die fertige App liegen hier nur
-> **verschlüsselt**; die App ist nur für dich – nicht weitergeben.
+> Valve-Dateien. Das Repo ist **privat**, Eingaben und fertige App sind nur für dich sichtbar; die App ist nur für dich – nicht weitergeben.
 
 ## Einrichten (einmalig, für einen eigenen Fork)
 
-1. Repo forken, unter **Settings → Secrets → Actions** ein Secret
-   **`PORTAL_KEY`** (beliebiges langes Passwort) anlegen.
+1. Repo als **privates** Repo anlegen (Valve-Dateien dürfen nicht öffentlich
+   liegen). Ein Passwort ist dann nicht nötig.
 2. Die Windows-DLLs aus deinem Portal-Ordner verschlüsselt packen:
-   `PORTAL_KEY=… python3 scripts/pack_inputs_windows.py <Portal-Ordner>`
+   `python3 scripts/pack_inputs_windows.py <Portal-Ordner>`
    und das entstandene `inputs.7z` als einzige Datei in einen Zweig **`inputs`**
    legen (oder als Release `inputs` hochladen). Nach einem Spiel-Update neu packen.
 3. GitHub Actions baut bei jedem Push (Actions → „iOS-IPA bauen“ → „Run
@@ -36,8 +35,8 @@ Fenster und Eingaben über SDL, Ton über SDL, Direct3D 9 über Metal (mtld3d).
 
 ## App installieren
 
-1. **Releases → `ipa-latest` → `Portal-ipa.7z`** herunterladen.
-2. Mit **7-Zip** öffnen, Passwort (`PORTAL_KEY`) eingeben → `Portal.ipa`.
+1. **Releases → `ipa-latest` → `Portal.ipa`** herunterladen.
+2. (Nur falls dort noch `Portal-ipa.7z` liegt: alter, verschlüsselter Build.)
 3. iPhone per Kabel anschließen, **Sideloadly** öffnen, `Portal.ipa`
    hineinziehen, Apple-ID eintragen, **Start**.
 4. Auf dem iPhone: **Einstellungen → Allgemein → VPN & Geräteverwaltung** →
